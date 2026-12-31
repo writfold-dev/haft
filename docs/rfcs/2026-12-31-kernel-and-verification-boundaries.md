@@ -1,6 +1,6 @@
-# RFC 2: Ring 0 `haft-kernel` (5 Pure Calculi) & Non-Overlapping Formal Verification Matrix
+# RFC 2: Ring 0 `haft-kernel` (6 Pure Calculi) & Complementary 7-Layer Verification Matrix
 
-- **Status:** Accepted
+- **Status:** Accepted (Clean-Slate 1.0 Baseline — Pre-M1 Bootstrap)
 - **Date:** 2026-12-31
 - **Owner:** Tarek Nawara
 - **Axioms:** `M3`, `H1–H6`
@@ -10,50 +10,48 @@
 
 ## 1. Purpose & Ring 0 Constraints
 
-Every decision in `haft`—where a column gives way, whether a sticky prompt yields clearance, whether a buffered keystroke may answer an approval box, how parallel tool calls synthesize interruption tombstones, which ancestor nodes enter a provider prompt after a compaction cut, and where an SSE or JSON-delta frame splits—lives in **`crates/haft-kernel`** (Ring 0).
+Every decision in `haft`—where a column gives way, whether a sticky prompt yields clearance, whether a timestamped keystroke resolves an approval box, how `policy::evaluate` classifies tool risk across modes and read-only subagents, how parallel tool calls reserve/refund subagent fuel and synthesize interruption tombstones, which ancestor nodes enter a provider prompt after a compaction cut, and where an SSE or JSON-delta frame splits—lives in **`crates/haft-kernel`** (Ring 0).
 
 `crates/haft-kernel` obeys strict mechanical constraints enforced by `tauten.v2.toml` and `scripts/check_architecture.py`:
 - `#![no_std]` (using `core` + `alloc` only where bounded arenas/vectors are needed; zero `std`), `#![forbid(unsafe_code)]`.
 - `effects = []`, `allowed_deps = []`, `external_deps = []` (**zero Cargo dependencies**).
 - Zero floats (`f32`/`f64`), zero `panic!` / `unwrap` / `expect`, zero slice indexing `s[i]`, zero unchecked arithmetic (`checked_*` / `saturating_*` only), zero `#[allow]` or `#[expect]`.
-- Target production footprint: **`~3,400` prod Rust SLOC** across **five orthogonal modules**.
+- Advisory production footprint: **`~3k–4k` prod Rust SLOC** across **six orthogonal modules**—kept lean so Charon/Aeneas extraction, Lean 4 compilation, and in-Lean `Tauten.Calibrate` run in **`< 2 min`** (never enforced as an arbitrary repo/crate SLOC failure wall; modularity is enforced by Tauten's per-function cognitive-complexity and nesting rules).
 
 ---
 
-## 2. The Five Ring-0 Calculi (`crates/haft-kernel/src/`)
+## 2. The Six Ring-0 Calculi (`crates/haft-kernel/src/`) & Exact Theorems
 
-### 2.1 Calculus 1: `cell_layout` (`~1,100` SLOC) — Integer Geometry, Sticky Headers & Logical `Place`
+### 2.1 Calculus 1: `cell_layout` (`~1.0k–1.2k` SLOC) — Integer Geometry, Sticky Headers & `Block.source` `Place`
 
-Distills and unifies `writfold-cells` (`row`, `cut`, `sticky`, `c4`) and the logical transcript coordinate calculus (`place`):
+Verified via unbounded Lean 4 proofs (`proofs/Layout/{Row,Cut,Sticky,C4,Place}.lean`) compiled to the native **`layout-calc`** differential oracle and locked 1:1 to `haft_kernel::cell_layout` across **50,000 `proptest` vectors + `differential_vectors.in`**:
 
 1. **`row::place(items: &[Spec], width: u16) -> LaidRowCols` (`R1–R6`):**
    - Rank-ordered horizontal column solver over `(want, min, reserve, rank, align)`.
-   - **Proved laws:**
-     - `R1 (place_total)`: Total function for all `width: u16` and slice lengths.
-     - `R2 (place_within)`: $\sum_i \text{width}_i + \text{gutters} \le \text{width}$ whenever feasible; deterministic rank-order dropping otherwise.
-     - `R3 (place_apart)`: Adjacent visible columns maintain $\ge \text{gutter}$ blank separation.
-     - `R4 (place_order)`: Left-to-right column order is preserved strictly.
-     - `R5 (place_stays)` & `R6 (place_still)`: Fluctuations of a column's `want` within its allocated `reserve` move **zero** neighbor column coordinates (`Axiom H1`).
+   - **Proved laws:** `R1 (place_total)` (total for all `width: u16` and slice lengths), `R2 (place_within)` ($\sum_i \text{width}_i + \text{gutters} \le \text{width}$ whenever feasible; deterministic rank-order dropping otherwise), `R3 (place_apart)` ($\ge \text{gutter}$ blank cells between visible columns), `R4 (place_order)` (strict left-to-right preservation), `R5 (place_stays)` & `R6 (place_still)` (fluctuations of `want` within `reserve` move **zero** neighbor coordinates, `Axiom H1`).
 2. **`cut::keep(widths: &[u8], limit: u16, ellipsis_cells: u8) -> CutSpan` (`C1–C3`):**
-   - Exact glyph-boundary clipping: `C1 (keep_whole)` (never splits a multi-cell glyph), `C2 (keep_fits)` (clipped width + ellipsis $\le \text{limit}$), `C3 (keep_most)` (maximal prefix fitting `limit`).
+   - Glyph-boundary clipping: `C1 (keep_whole)` (never splits a multi-cell glyph), `C2 (keep_fits)` (clipped width + ellipsis $\le \text{limit}$), `C3 (keep_most)` (maximal fitting prefix).
 3. **`sticky::resolve(prompts: &[PromptSpan], top: u32, viewport_h: u16) -> StickyPlan` (`S1–S11`):**
    - 2-row pinned prompt header solver (`sticky_rows in {0, 2}` for `viewport_h >= 8`, `0` for `viewport_h < 8`).
-   - **Proved laws (`S1–S11`):** `height_conserved` (`sticky_rows + body_rows == viewport_h`), `never_occludes_any_prompt` (2-row arrival clearance yields `sticky_rows = 0` whenever the next prompt begins in `[top, top + 2)`), `zero_jitter_stability` (every visible body row $r$ stays at screen row $r - \text{top}$), `jump_lands_unpinned`, and `pre_cut_iff` / `rewound_iff`.
+   - **Proved laws (`S1–S11`):** `height_conserved` (`sticky_rows + body_rows == viewport_h`), `never_occludes_any_prompt` (2-row arrival clearance yields `sticky_rows = 0` whenever the next prompt begins in `[top, top + 2)`), `zero_jitter_stability` (every visible body row $r$ stays at screen coordinate $r - \text{top}$), `jump_lands_unpinned`, `pre_cut_iff`, and `rewound_iff`.
 4. **`c4::{track_fill, stop_at, window_follow}` (`C4.1–C4.3`):**
    - Integer meter fill (`0` lit cells iff `share == 0`; `n` lit cells iff `share == 100%`; monotone non-decreasing), `/effort` slider stop coordinates, and scroll-window follow clamping.
-5. **`place::{locate, clip, copy_range, cut_joins}`:**
-   - Maps `(BlockId, Part, ByteOffset)` $\leftrightarrow$ laid visual `(row, col)` across `Join::{Cut, Space, Added}` without floats.
-   - **Proved laws:** `place_survives_the_width` (re-wrapping at $W_1 \to W_2$ maps `Place` to the exact same logical byte), `copy_survives_growth` (appending closed/open rows below a selection leaves extracted bytes invariant), and `cut_joins` (`Join::Cut` soft wraps fuse without inserting `\n`, gutters/fold rows carry `Part::Chrome` and contribute zero bytes to `copy_range`).
+5. **`place::{locate, resolve, copy_source}` (Direct `Block.source` UTF-8 Indexing):**
+   - `Place { block: BlockId, part: BlockPart, byte_offset: u32 }` indexes **immutable UTF-8 source bytes of `Block.source(part)`** (`part != BlockPart::Chrome`), retiring brittle `tab_map` and `RowJoin` string reconstruction completely.
+   - **Proved non-trivial laws (`Place.lean`):**
+     - `place_roundtrip`: For every width $W \in [40, 300]$ and every valid UTF-8 char-boundary `Place` $p$ in a non-chrome part, `resolve_W(laid_W, locate_W(laid_W, p)) == Some(p)`.
+     - `copy_width_independent`: Direct `Block.source` slice extraction satisfies `copy_W1(p1, p2) == copy_W2(p1, p2)` across all widths $W_1, W_2 \in [40, 300]$ (structurally excluding `│ `/`┆ `/`▎ ` gutters, line numbers, fold banners, 4-space expanded tabs, and soft-wrap breaks).
+     - `copy_survives_growth`: Appending deltas or blocks after `max(p1, p2)` leaves `copy_source(p1, p2)` byte-identical.
 
-### 2.2 Calculus 2: `turn_machine` (`~750` SLOC) — Pure Mealy Turn, Batch & Fuel Reducer
+### 2.2 Calculus 2: `turn_machine` (`~650–850` SLOC) — Pure Mealy Turn, Batch & Reserve-Fuel Reducer
 
-Models one agent's turn and parallel tool batch as a total pure Mealy machine extracted to Lean 4 via Charon/Aeneas:
+Extracted directly to Lean 4 via Charon/Aeneas (`proofs/Kernel/TurnMachine.lean`). Pairs every safety invariant with an explicit progress or conservation theorem so a vacuous do-nothing reducer fails immediately:
 
 ```rust
 pub enum TurnPhase {
     Idle,
     OpeningStream { req_id: u64 },
-    Streaming { req_id: u64, calls_seen: u16 },
+    Streaming { req_id: u64, calls_closed: u16 },
     Consulting { batch_id: u64 },
     ExecutingBatch { batch_id: u64 },
     Cancelling { batch_id: Option<u64>, reason: AbortReason },
@@ -61,71 +59,88 @@ pub enum TurnPhase {
 
 pub enum SlotState {
     AwaitingConsult { token_id: u64 },
-    Approved { token_id: u64 },
+    Approved { token_id: Option<u64> },
     Dispatched { intent_seq: u64 },
     Completed(ResultKind),
     SynthesizedTombstone(TombstoneKind), // Interrupted | Uncertain | Refused
 }
 ```
 
-- **Proved laws (Charon/Aeneas + `Tauten.Calibrate`):**
-  1. `dispatch_needs_pass`: No batch slot enters `Dispatched` unless its policy posture is `AutoAllow` or a matching `ConsultVerdict::Allow(token_id)` with `verdict_needs_token` was applied.
-  2. `intent_precedes_spawn`: ` TurnCmd::SpawnTool(call_id)` is emitted only upon `JournalAck(intent_seq)` for `call_id`.
-  3. `batch_well_bracketed`: From any reachable `TurnState` containing `calls = [c_1, .., c_m]`, no transition can emit `TurnCmd::OpenProviderStream` or return to `Idle` unless **every** $c_i$ holds `Completed(_)` or `SynthesizedTombstone(_)` (`Axiom H5` — orphaned-`tool_use` HTTP `400` is unreachable!).
-  4. `steer_park_and_takeback_lossless`: Queuing a mid-turn `SteerDraft(d)` followed by `TakeBack` before consumption restores `d` byte-for-byte.
-  5. `fuel_monotone`: Delegating a child agent with `child_budget` requires `child_budget.max_reqs <= parent_budget.rem_reqs` and deducts monotonically on settlement.
+- **Proved Charon/Aeneas Theorems (`T1–T7` in `TurnMachine.lean`, calibrated by `Tauten.Calibrate`):**
+  - **`T1` (`admissible_prompt_starts_turn` — Progress):** From `TurnPhase::Idle` with `rem_reqs > 0` and non-empty prompt `p`, `step_turn(Idle, SubmitPrompt(p))` advances to `OpeningStream { req_id }` and emits `TurnCmd::OpenProviderStream(req_id)`.
+  - **`T2` (`dispatch_needs_pass` — Safety):** No batch slot enters `Dispatched` unless `policy::evaluate` returned `AutoAllow` (with `HookPort` pass if active) or a token-matched `ConsultVerdict::Allow(token_id)` was applied.
+  - **`T3` (`verdict_needs_token` — Safety):** A stale or mismatched `ConsultToken` never transitions any `AwaitingConsult` slot to `Approved`.
+  - **`T4` (`approved_slot_dispatches_on_ack` — Safety & Progress):** `TurnCmd::SpawnTool(call_id)` is never emitted before `JournalAck(intent_seq)`, and receiving `JournalAck(intent_seq)` on an `Approved` slot deterministically advances it to `Dispatched { intent_seq }` and emits `SpawnTool(call_id)`.
+  - **`T5` (`batch_well_bracketed` — Safety & Progress):** No transition exits `ExecutingBatch` (to `OpeningStream` or `Idle`) unless **every** `Call(c_i)` holds `Completed(_)` or `SynthesizedTombstone(_)`, and completing/cancelling the final open slot deterministically advances out of `ExecutingBatch`; `Esc` during `Streaming` records `StopReason::Cancelled` and discards any unclosed `Call` fragment in `ArgFrameTracker`.
+  - **`T6` (`steer_park_and_takeback_lossless` — Round-Trip):** Queuing a mid-turn `SteerDraft(d)` into `FleetTurnMachine.steer_queue` followed by `TakeBack` before consumption restores `d` byte-for-byte.
+  - **`T7` (`fuel_conserved` — Reserve-at-Spawn / Refund-at-Settle Conservation):** Spawning child `c` with `child_budget` requires `child_budget <= parent.remaining` and **immediately deducts** `parent.remaining -= child_budget` at spawn; settling child `c` **refunds** `parent.remaining += child.remaining`, preserving $\sum_{a \in \text{Active}} B_a.\text{remaining} + \sum_{a \in \text{All}} \text{consumed}(a) = B_{\text{root}}^{\text{init}}$ across parallel batches.
 
-### 2.3 Calculus 3: `transcript` (`~600` SLOC) — Append-Only DAG, `Cut(κ)` Projector & `ProviderSig` Filter
+### 2.3 Calculus 3: `transcript` (`~550–750` SLOC) — Append-Only DAG, Turn Boundaries, `Cut(κ)` & `ProviderSig`
 
-Extracted to Lean 4 via Charon/Aeneas:
+Extracted directly to Lean 4 via Charon/Aeneas (`proofs/Kernel/Transcript.lean`):
 
-- **Operations:** `append_node(dag, parent, payload) -> (TranscriptDag, NodeId)`, `rewind(dag, target) -> TranscriptDag`, `fork(dag, target) -> TranscriptDag`, `append_cut(dag, head, summary_id, packet_id) -> (TranscriptDag, NodeId)`, `project_ctx(dag, head, target_wire) -> ProjectedWindow`, and `fold_usage(dag, branch) -> UsageTotals`.
-- **Proved laws (Charon/Aeneas + `Tauten.Calibrate`):**
-  1. `append_only_nodes`: For every transition `dag -> dag'` and every `v` present in `dag`, `lookup(dag', v) == lookup(dag, v)` (`Axiom H3`).
-  2. `rewind_preserves_ancestors`: `ancestors(rewind(dag, v), v) == ancestors(dag, v)` and the prior head $h_{\text{old}}$ remains reachable in `dag.heads`.
-  3. `cut_preserves_dag_and_shrinks_ctx`: Appending `Cut(κ)` preserves 100% of pre-cut nodes in `dag` while `project_ctx(dag', h', wire)` includes zero raw tool payloads strictly older than `κ.cut_ancestor`.
-  4. `foreign_sig_stripped` & `same_wire_sig_preserved`: Every `Thought` item in `project_ctx(dag, h, target_wire)` satisfies `sig == None` whenever `orig_sig.wire_kind != target_wire`, and `sig == orig_sig` whenever `orig_sig.wire_kind == target_wire` (`Axiom H4`).
-  5. `unknown_never_zero`: `fold_usage` combines `Reported(a) + Reported(b) = Reported(a + b)` and preserves `Unknown` separately from `Reported(0)`.
+- **Proved Charon/Aeneas Theorems (`T8–T15` in `Transcript.lean`, calibrated by `Tauten.Calibrate`):**
+  - **`T8` (`admissible_append_extends_dag` — Progress):** Valid `append_node(G, parent, node)` returns `Ok((G', new_id))` with `new_id ∉ V` and `V' = V ∪ {new_id}`.
+  - **`T9` (`dag_node_monotonicity` — Safety):** Every DAG operation preserves $V \subseteq V'$, immutable node payloads `lookup(G', u) == lookup(G, u)`, and immutable ancestry `ancestors(G', u) == ancestors(G, u)` for all $u \in V$.
+  - **`T10` (`universal_head_reachability` — Non-Truncation Safety):** Every operation (`append_node`, `rewind`, `fork`, `append_cut`) preserves $\forall u \in V',\ \exists b \in \text{dom}(\text{heads}(\mathcal{G}')),\ u \in \text{ancestors}(\mathcal{G}', \text{heads}(\mathcal{G}')[b])$ (rejecting any broken `rewind` that truncates abandoned branches).
+  - **`T11` (`rewind_and_fork_turn_boundary_iff` — Safety & Progress `iff`):** `rewind(G, v)` and `fork(G, fresh_name, v)` succeed (`Ok(G')`) **iff** `v ∈ V ∧ is_turn_boundary(G, v)` (plus `fresh_name ∉ dom(G.heads)` for `fork`); `rewind` moves `active_head := v` without mutating existing named entries in `heads` (archiving any previously detached tip), whereas `fork` inserts new named branch head `heads'[fresh_name] == v`.
+  - **`T12` (`cut_preserves_dag_and_shrinks_ctx_iff` — Monotone Projection & Exact `iff`):** Appending `c = Cut(κ)` (`parent(c) == Some(κ.cut_ancestor)`, `is_turn_boundary(G, κ.cut_ancestor)`) preserves 100% of `V`; `project_ctx(G', h', target)` stops at the nearest `Cut(κ)` node on `ancestors(h')`, emitting `[CutContext(κ)]` + nodes strictly newer than `c` and **zero** nodes at or before `κ.cut_ancestor`; and `wire_tokens(project_ctx(G', c, t)) < wire_tokens(project_ctx(G, h, t))` **iff** `wire_tokens(CutContext(κ)) < wire_tokens(project_ctx(G, h, t))`.
+  - **`T13` (`project_ctx_well_bracketed` — Wire-Level A3 Soundness):** For **every** reachable well-formed `(G, h)` with `is_turn_boundary(G, h)` and **every** `target: ProviderTarget`, every `Call(c_i)` in `project_ctx(G, h, target)` carries closed JSON object bytes and is paired 1-to-1 with its matching `ToolResult(c_i)` in the immediately following batch message (making bracketing `HTTP 400` unreachable under `AH5`).
+  - **`T14` (`provider_sig_isolated_iff` — Bidirectional `iff`):** For every `Thought` item in `project_ctx(G, h, target)`, `sig` is retained (`Some(s)`) **iff** `(s.provider_id, s.wire_kind) == (target.provider_id, target.wire_kind)`, and stripped to `None` otherwise (`Axiom H4`).
+  - **`T15` (`unknown_never_zero` — Honest Accounting):** `fold_usage` folds `Reported(a) + Reported(b) = Reported(a + b)` and never conflates `Unknown` with `Reported(0)`.
 
-### 2.4 Calculus 4: `surface` (`~550` SLOC) — Frame-Stamped `Owner` Consent, `KeyCanon` & Sanitizer
+### 2.4 Calculus 4: `policy` (`~150–250` SLOC) — Permission Modes, Child Attenuation & Retry Cooldown
 
-Extracted to Lean 4 via Charon/Aeneas:
+Extracted directly to Lean 4 via Charon/Aeneas (`proofs/Kernel/Policy.lean`):
 
-1. **`surface::owner` (`OwnerState`, `step_owner`, `due_owner`):**
-   - Tracks `(prompt_empty_since: Option<MonoMs>, active_box: Option<BoxStamp>, post_box_guard_until: Option<MonoMs>, pending_frames: BoundedQueue<(FrameId, BoxFocus, MonoMs)>)` where `BoxStamp = { id, drew_frame, shown_at: Option<MonoMs>, gave_at: Option<MonoMs> }`.
-   - **Proved laws (`Owner` in Lean 4 + `Tauten.Calibrate`):**
-     - `box_seen_first`: No keystroke produces `OwnerAction::AnswerBox(id, _)` while `shown_at == None` or `gave_at == None`.
-     - `older_never_answers`: If keystroke $k$ carries unread-poll lower-bound `came < box.gave_at`, $k$ **never** produces `AnswerBox(id, _)` (`Axiom H2`).
-     - `only_a_word_gives`: While `prompt_draft_non_empty == true`, `gave_at` remains `None` until explicit `Ctrl+G` focus handoff (`waits` rule).
-     - `enter_after_a_box_is_dropped`: Within `post_box_guard_until` after a box closes or returns via `Event::Back` (`LendTty`), `Key::Enter` is dropped while printable character keys route immediately to `PromptComposer`.
-     - `idle_due_is_none`: When no turn timer runs and `shown_at` / `post_box_guard_until` have settled, `due_owner(s) == None` (`0` wakeups/sec).
+- **`policy::evaluate(mode: PermissionMode, call: &ClassifiedCall, cap: AgentCap) -> PolicyDecision`** (`AutoAllow | Ask(RiskTag) | Deny(DenyReason)`) plus pure `cooldown::next_backoff_ms(step, retry_after_ms)`.
+- **Proved Charon/Aeneas Theorems (`T16–T18` in `Policy.lean`, calibrated by `Tauten.Calibrate`):**
+  - **`T16` (`readonly_child_never_mutates`):** `cap == AgentCap::ReadOnly ∧ call.effect != EffectClass::ReadInWorktree ⟹ evaluate(mode, call, cap) == PolicyDecision::Deny(ReadOnlyAgent)` across every mode (including `Mode::Open`).
+  - **`T17` (`danger_requires_ask_unless_open_iff`):** For `cap == AgentCap::Standard` and `call.risk == RiskTag::DangerOutsideOrPublish` (`OutsideWorktree | NetworkAccess | Publish`), `evaluate(mode, call, cap) == PolicyDecision::AutoAllow` **iff** `mode == PermissionMode::Open` (otherwise `Ask(DangerOutsideOrPublish)`).
+  - **`T18` (`mode_monotonicity`):** Under `Confirm ⊑ Auto ⊑ Flow ⊑ Open`, raising `mode` never demotes `AutoAllow` to `Ask`, and lowering `mode` never promotes `Ask` to `AutoAllow`.
+
+### 2.5 Calculus 5: `surface` (`~500–650` SLOC) — Causal `Owner` Consent, Prefix-Free `KeyCanon` & Allowlist Sanitizer
+
+`surface::{owner, key_canon}` extract directly to Lean 4 via Charon/Aeneas (`proofs/Kernel/{Owner,KeyCanon}.lean`); `surface::sanitize` is verified by surgical `#[cfg(kani)]` + `libFuzzer`:
+
+1. **`surface::owner` (`OwnerState` inside `ConsentQueue`, `step_owner`, `due_owner`):**
+   - **Proved Charon/Aeneas Theorems (`T19–T22` in `Owner.lean`, calibrated by `Tauten.Calibrate`):**
+     - **`T19` (`consent_accept_iff` — Bidirectional Safety & Progress `iff`):** When `active_box = Some(b)` and valid box-answer keystroke $k$ arrives with unread-poll lower-bound `t_last_empty`, `step_owner` emits `OwnerAction::AnswerBox(b.id, verdict(k))` **if and only if** `b.shown_at.is_some() ∧ b.gave_at == Some(t_gave) ∧ t_last_empty >= t_gave + δ(b)` where `δ(b) = δ_disp + δ_settle(b)` (`50 ms + 950 ms = 1,000 ms` initial empty-prompt focus; `50 ms + 250 ms = 300 ms` post-tab-switch, `AH6`).
+     - **`T20` (`only_a_word_gives`):** While `prompt_draft_non_empty == true`, `b.gave_at` remains `None` until explicit `Ctrl+G` focus handoff.
+     - **`T21` (`post_box_enter_dropped_chars_pass`):** Within `post_box_guard_until` after box dismissal or `Event::TtyReturned` (`LendTty` return), `Key::Enter` is dropped while printable character keys pass immediately to `PromptComposer`.
+     - **`T22` (`idle_due_is_none`):** When no turn timer runs and `shown_at` / `post_box_guard_until` have settled, `due_owner(s) == None` (`0` wakeups/sec).
 2. **`surface::key_canon` (`check_keymap`):**
-   - Generic prefix-free key-table checker across postures (`Composer | OverlayList | Pager | Fleet | ConsentBox`).
-   - **Proved laws:** `keycanon_prefix_free` (`check_keymap(table) == Ok(())` implies no binding is a prefix of another binding in the same posture, every chord length is $\le 2$, and `Key::Esc` always maps to a non-quitting unwind/interrupt transition).
-3. **`surface::sanitize` (`sanitize_display`):**
-   - Total slice scanner escaping C0 (`0x00..=0x1F` except `\n`, with `\t` expanded to 4 spaces and trailing `\r` before `\n` stripped), `DEL` (`0x7F`), C1 (`U+0080..=U+009F`), and Unicode bidi overrides/isolates (`U+202A..=U+202E`, `U+2066..=U+2069`) into literal `\xHH` / `\u{HHHH}` ASCII spans.
+   - **Proved Charon/Aeneas Theorem (`T23` in `KeyCanon.lean`):**
+     - **`T23` (`keycanon_prefix_free`):** `check_keymap(table) == Ok(())` implies no binding is a prefix of another binding in the same posture, every chord has length $\le 2$, and **`Key::Esc` is strictly a 1-key (`len == 1`) non-quitting unwind/interrupt binding in every posture** (banning `[Esc, Esc]` chords; `/tree` binds cleanly to **`Alt+T`**).
+3. **`surface::sanitize` (`sanitize_display` — Positive Printable Unicode Allowlist):**
+   - Allows `\n` (stripping preceding `\r`), expands `\t` visually to 4 spaces (while raw `\t` remains untouched in `Block.source`!), and passes a scalar `ch` verbatim **iff** `ch ∈ 0x20..=0x7E` or `ch >= U+00A0` is an assigned printable Unicode scalar (`L*`, attached `M*`, `N*`, `P*`, `S*`) outside all excluded control/invisible/bidi blocks: C0/DEL/C1, **all** bidi controls (`U+061C` ALM, `U+200E` LRM, `U+200F` RLM, `U+202A..=U+202E`, `U+2066..=U+2069`), zero-width/soft-hyphen/BOM/variation selectors (`U+00AD`, `U+180E`, `U+200B..=U+200D`, `U+2060..=U+2064`, `U+FE00..=U+FE0F`, `U+FEFF`, `U+E0100..=U+E01EF`), `U+2028`/`U+2029`, `U+FFF9..=U+FFFC`, **Unicode Tag block `U+E0000..=U+E007F`**, private-use, surrogates, and noncharacters. All other scalars/bytes render visibly as `\xHH` / `\u{HHHH}`.
 
-### 2.5 Calculus 5: `stream_acc` (`~400` SLOC) — Chunk-Split-Homomorphic SSE & JSON-Delta Framers
+### 2.6 Calculus 6: `stream_acc` (`~350–450` SLOC) — Per-Byte Mealy SSE & JSON-Delta Framers
 
-- **`sse::SseAccumulator`:** Bounded state machine consuming arbitrary `&[u8]` TCP slices across `\n` / `\r\n` / `\r` line endings and `event:` / `data:` / `id:` / `retry:` fields, emitting complete `SseEvent` frames or `FrameOverflow` if a single event exceeds configured byte cap.
-- **`json_delta::ArgFrameTracker`:** String/escape-aware balanced brace/UTF-8 depth counter tracking streamed tool-call JSON fragments so incremental display and early syntax refusal remain invariant to packet splits.
+Both `sse::SseAccumulator` (`\n` / `\r\n` / `\r` framing + `max_frame_bytes` cap) and `json_delta::ArgFrameTracker` (string/escape-aware balanced JSON object tracker) implement **`feed : (State, &[u8]) -> (State, Vec<Ev>)` strictly as a per-byte fold over `step_byte : (State, u8) -> (State, Option<Ev>)`** (with zero slice-boundary `.len()` branching):
+
+- **Proved Charon/Aeneas Theorem (`T24` in `StreamAcc.lean`, calibrated by `Tauten.Calibrate`):**
+  - **`T24` (`stream_feed_homomorphic` — Unbounded Unit & Chunk-Split Homomorphism):** For all states $s$ and arbitrary byte slices $a, b$:
+    $$\mathsf{feed}(s, \varepsilon) = (s, []) \quad\land\quad \mathsf{feed}(s, a \mathbin{+\!\!+} b) = \text{let } (s_1, e_1) = \mathsf{feed}(s, a);\ \text{let } (s_2, e_2) = \mathsf{feed}(s_1, b);\ (s_2, e_1 \mathbin{+\!\!+} e_2)$$
+- Paired with surgical `#[cfg(kani)]` harnesses and `fuzz/{sse,json_delta}` verifying bit-precise `\r\n`, multi-byte UTF-8, `\"` / `\uXXXX` JSON escapes, and `FrameOverflow` bounds of `step_byte`.
 
 ---
 
-## 3. Complete Non-Overlapping Formal Verification Matrix
+## 3. Honest Complementary 7-Layer Verification Matrix
 
-Every verification tool owns **one exact failure boundary**. Zero properties are proved twice in competing tools, and zero hand-mirrored unverified shadow models exist:
+Rather than claiming "zero overlap" or pretending differential/protocol specs are code extraction, `haft` states **how each of its seven verification layers connects to shipped Rust** and which exact subsystem it owns:
 
-| # | Failure Class / Boundary | Sole Authoritative Verifier | Exact Artifacts & Theorems / Invariants | Calibration / Non-Vacuity Gate |
+| Layer | Boundary & Subsystem Owned | Authoritative Tool & Bridge to Shipped Rust | Exact Artifacts & Theorems / Invariants | Non-Vacuity / Calibration Gate |
 | :--- | :--- | :--- | :--- | :--- |
-| **1** | **Effect purity, inward ring DAG, linear handles, non-suspendable hot path, persisted schemas & ADT ceilings** | **Tauten v2.11 (`cargo tauten check`)** | `tauten.v2.toml`: `TAU-E001` (`effects = []` on Rings 0, 1, 2, 4, `host_pure`, `haft-basis-tests`), `TAU-M002..M005` (`deny = ["openssl", ...]`), `TAU-S050..S051` (`#[tauten::startup]`), `TAU-P001..P002` (`tauten-persisted.lock`), `TAU-R006` (`#[tauten::must_finish]`), `TAU-A008` (`#[tauten::non_suspendable]`), `TAU-A020`, `TAU-C001..C004` (`16/20/24`), `TAU-U003..U004` | Zero ratchet/baseline files + standalone `tests/tauten-planted/` must trigger every planted rule ID |
-| **2** | **Ring-0 State Machines (`turn_machine`, `transcript`, `surface::owner`, `KeyCanon`)** | **Lean 4 via Charon/Aeneas (`proofs/Extracted/`) + `Tauten.Calibrate`** | `proofs/Kernel/{TurnMachine,Transcript,Owner,KeyCanon}.lean` proving all 15 state-machine theorems directly over Aeneas-extracted Rust | Zero `sorry`/`native_decide`/`bv_decide`; axioms $\subseteq \{\text{propext}, \text{Classical.choice}, \text{Quot.sound}\}$; `Audit.lean` `CALIBRATE_SUMMARY ... failures=0` |
-| **3** | **Ring-0 Integer Geometry & Slice Calculi (`cell_layout`: `Row`, `Cut`, `Sticky`, `C4`, `Place`)** | **Compiled Lean 4 Native Oracle (`layout-calc`) + 50k `proptest` Lock** | `proofs/Layout/{Row,Cut,Sticky,C4,Place}.lean` proving `R1–R6`, `C1–C3`, `S1–S11`, `C4.1–C4.3`, `place_survives_the_width`, `copy_survives_growth`, `cut_joins`, compiled to `layout-calc` | 50,000 `proptest` vectors + committed `differential_vectors.in` assert 1:1 Rust $\equiv$ `layout-calc` output + `Audit.lean` mutant calibration |
-| **4** | **Multi-Task / OS / TTY Concurrency Interleavings** | **TLA+ / TLC (`models/*.tla`)** | 1. `TurnCancel.tla` (`NoOrphanToolCall`, `NoDoubleDispatch`, `EveryTurnTerminates`)<br>2. `SubagentTree.tla` (`MailDeliveredAtTurnBoundary`, `KillReapsSubtree`, `FuelConserved`)<br>3. `ScreenStamp.tla` (`WakeLossFree`, `StaleKeyNeverApproves` across async writer & `LendTty`) | Passing `.cfg` reaches 0 errors **and** every `models/mutants/*.cfg` fails on its `\* expect:` invariant |
-| **5** | **Bit-Precise Byte/Chunk Parsers & Sanitizers (`stream_acc`, `sanitize_display`, journal framing)** | **Surgical `#[cfg(kani)]` + `libFuzzer`** | Kani bounded proofs for 2- and 3-way chunk-split homomorphism `feed(a++b) == feed(b) ∘ feed(a)`, zero arithmetic overflow, and UTF-8/bidi-free output of `sanitize_display`; `fuzz/{sse,json_delta,markdown,journal}` | All `#[cfg(kani)]` harnesses verify cleanly; fuzzers run cleanly on seeded corpus |
-| **6** | **Crash Consistency, Visual Craft & $k \le 3$ Workflow Basis** | **`MemJournal::explore_cuts` + `FrameAuditor` / `VtLineSim` + `tests/basis.rs`** | Exhaustive power-loss cut injection across `Intent -> Spawn -> Outcome`; `.plate` goldens swept across 4 palettes × 6 widths + `VtLineSim` ANSI scroll parity; `24/24` `T01–T24` BFS | Zero crash double-execution; 0 `FrameAuditor` violations; `24/24` PASS + 100% Tier-1 deletion irredundancy |
+| **1** | **Static effect purity, inward DAG, linear handles, non-suspendable hot path, persisted schemas & per-function complexity** | **Tauten v2.11 (`cargo tauten check`)** directly over Rust MIR/HIR | `tauten.v2.toml`: `TAU-E001` (`effects = []` on Rings 0, 1, 2, 4, `host_pure`, `haft-basis-tests`), `TAU-M002..M005` (`deny = ["openssl", "rusqlite", ...]`), `TAU-S050..S051`, `TAU-P001..P002`, `TAU-R006`, `TAU-A008`, `TAU-A020`, `TAU-C001..C004` (`16/20/24`), `TAU-U003..U004` | Zero ratchet/baseline files + standalone `tests/tauten-planted/` must trigger every planted rule ID |
+| **2** | **Code-level sequential Ring-0 state machines (`turn_machine`, `transcript`, `policy`, `surface::{owner,key_canon}`, `stream_acc` fold)** | **Lean 4 via Charon/Aeneas (`proofs/Extracted/`)** directly over shipped Rust | `proofs/Kernel/{TurnMachine,Transcript,Policy,Owner,KeyCanon,StreamAcc}.lean` proving **all 24 numbered safety, progress & `iff` theorems (`T1–T24`)** | Zero `sorry`/`native_decide`/`bv_decide`; axioms $\subseteq \{\text{propext}, \text{Classical.choice}, \text{Quot.sound}\}$; `Audit.lean` `CALIBRATE_SUMMARY ... failures=0` |
+| **3** | **Ring-0 integer layout & `Block.source` `Place` round-trip (`cell_layout`: `Row`, `Cut`, `Sticky`, `C4`, `Place`)** | **Pure Lean 4 specification compiled to native `layout-calc` differential oracle + 50k `proptest` vectors** (avoiding monadic slice-loop WP bloat) | `proofs/Layout/{Row,Cut,Sticky,C4,Place}.lean` proving `R1–R6`, `C1–C3`, `S1–S11`, `C4.1–C4.3`, `place_roundtrip`, `copy_width_independent`, `copy_survives_growth` | 50,000 `proptest` vectors + committed `differential_vectors.in` lock `haft_kernel::cell_layout` 1:1 to `layout-calc` + `Audit.lean` calibration |
+| **4** | **Cross-cutting relational DAG invariants & concurrent multi-task / OS / TTY interleavings** | **Alloy 6.2 SAT solver (`models/relational/HaftSession.als`) + TLA+ / TLC (`models/*.tla`)** bridged to Ring 2/3 Rust by deterministic interleaving/fault-injection tests | **Alloy 6.2 (`HaftSession.als`, shipped now):** `DagMonotoneAndReachable`, `ProjectCtxWellBracketedAndCutSound`, `ProviderSigTupleIsolated`, `FuelConserved`, `ConsentBidirectionalAndAfterGlass` (`expect 0` UNSAT) + `HappyPath` `run` + 5 `Mutant_*` checks (`expect 1` SAT)<br>**TLA+ (`models/`):** `TurnCancel.tla`, `SubagentTree.tla`, `ScreenStamp.tla` | Alloy `exec` verifies all 5 assertions `UNSAT` and `HappyPath` + 5 `Mutant_*` `SAT`; TLC `.cfg` 0 errors + every `models/mutants/*.cfg` fails on `\* expect:` |
+| **5** | **Bit-precise byte framing & positive Unicode allowlist (`step_byte`, `sanitize_display`, CRC32C journal framing)** | **Surgical `#[cfg(kani)]` + `libFuzzer`** directly over Rust byte scanners | Bounded Kani proofs for `\r\n`/UTF-8/JSON-escape `step_byte` transitions, zero forbidden control/bidi/Tag scalars in `sanitize_display`, and CRC32C record framing; `fuzz/{sse,json_delta,markdown,journal}` | All `#[cfg(kani)]` harnesses pass + seeded fuzz corpora run cleanly |
+| **6** | **Ring 2 composed `step`, 4 provider wire codecs & power-loss crash recovery** | **Stateful `proptest` + Loopback TLS Golden Replay + `MemJournal::explore_cuts` / `FileJournal` conformance** | 4-stage `step` Lifting Contract (`session' == session` on C4 view events); 4-wire SSE golden + all-pairs `(target_a -> target_b)` `(provider_id, wire_kind)` switch matrix; exhaustive cut-point crash injection (`blob-before-ref`, `ToolIntent -> ToolUncertain`) | Zero lifting/frame violations, zero wire `400`s, zero crash double-execution or dangling blobs |
+| **7** | **Ring 4 `CC-MD` Markdown, Swiss Grid Look-Plates, ANSI diffing & $k \le 3$ workflow basis** | **`CC-MD` `proptest` + `FrameAuditor` (`40..=300`) + `VtLineSim` + `tests/basis.rs` (`scripts/check_basis.py`)** | `cc_md_no_upward_mutation` & `stream_equals_batch_on_close`; `.plate` goldens swept across **4 palettes × all 261 widths `40..=300`**; `VtLineSim` 10k sequences; `26/26` `T01–T26` BFS | Zero `!#rrggbb` or contrast errors across 1,044 frames/screen; 0 ghost glyphs; `26/26` PASS + `7/7` family & `27/27` operator irredundancy |
 
-*(Why no Loom or Alloy? `haft` uses message-passing channels and a single synchronous screen-owner thread—zero custom lock-free `unsafe` atomic CAS structures—so Loom is unused by rule. Relational open-schema citation graphs belong to `tally`, whereas `haft`'s Transcript DAG is a single-parent rooted tree proved unboundedly in Lean 4!)*
+*(Why no Loom? `haft` uses structured message channels and a single synchronous screen-owner thread—zero custom lock-free `unsafe` atomic CAS structures—so Loom is unnecessary. Meanwhile, executable Alloy 6.2 (`models/relational/HaftSession.als`) checks cross-cutting relational session invariants today in pre-M1 via SAT counterexample search, complementing TLA+/TLC concurrency checking and M2 Lean 4 deductive proofs.)*
 
 ---
 
@@ -151,7 +166,7 @@ allowed_deps = ["haft_kernel", "haft_proto"]
 external_deps = ["serde", "serde_json", "thiserror", "tauten"]
 
 [components.host_pure]
-match = ["haft_host::wire_parse::**", "haft_host::ansi_diff::**", "haft_host::pkce::**"]
+match = ["haft_host::wire_parse::**", "haft_host::ansi_diff::**", "haft_host::pkce::**", "haft_host::crc32c::**"]
 effects = []
 allowed_deps = ["haft_kernel", "haft_proto", "haft_engine"]
 external_deps = ["serde", "serde_json", "sha2", "base64", "tauten"]
@@ -223,4 +238,4 @@ deny_indexing = true
 allow_expect = false
 ```
 
-*(Note: `[package.metadata.charon]` in `crates/haft-kernel/Cargo.toml` excludes `cell_layout` and `stream_acc` slice loops from Aeneas extraction because `cell_layout` is verified by the compiled Lean 4 `layout-calc` native oracle + 50k `proptest` lock and `stream_acc` is verified by `#[cfg(kani)]` chunk-split homomorphism proofs + `libFuzzer`—keeping `cargo tauten proofs` fast `< 90s` with zero monadic slice-WP boilerplate!)*
+*(Note: `[package.metadata.charon]` in `crates/haft-kernel/Cargo.toml` excludes `cell_layout` slice-heavy geometry loops—which are locked 1:1 to `layout-calc` via 50,000 `proptest` differential vectors—while extracting `turn_machine`, `transcript`, `policy`, `surface::{owner, key_canon}`, and `stream_acc`'s per-byte fold so `cargo tauten proofs` finishes in `< 2 min`.)*

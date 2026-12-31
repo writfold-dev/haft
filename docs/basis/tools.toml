@@ -1,9 +1,10 @@
 # Declarative typed-morphism tool & operator graph for the Haft Completeness Basis (B_haft).
-# Embedded via include_str! in pure tests/basis.rs (effects = [], #![forbid(unsafe_code)]).
+# Embedded via include_str! in pure tests/basis.rs (effects = [], #![forbid(unsafe_code)])
+# and verified pre-bootstrap by scripts/check_basis.py.
 # Every carrier is strictly typed (forbidding "", "None", "Any", "SchemaJSON").
 
 # ============================================================================
-# 1. Owned Tier-1 Harness Instrument Families (haft)
+# 1. Owned Tier-1 Harness Instrument Families (haft — 7 Irredundant Families)
 # ============================================================================
 
 [[tool]]
@@ -12,7 +13,7 @@ tier = "tier1"
 position = "below"
 status = "planned_m3"
 plane = "HM"
-summary = "Interactive pure-Mealy turn loop with Construct-Close streaming, frame-stamped consent, gutter-free copy, and mid-turn steer/cancel"
+summary = "Pure-Mealy turn loop with CC-MD monotonic streaming, t_last_empty >= t_gave + delta consent, Block.source copy, and steer/cancel"
 
 [[tool]]
 id = "haft_composer"
@@ -20,7 +21,7 @@ tier = "tier1"
 position = "below"
 status = "planned_m4"
 plane = "H"
-summary = "Multimodal prompt composer with folded PasteChip table, @path:L1-L2 picker, and PNG/JPEG/WebP image attachment"
+summary = "Multimodal prompt composer with folded PasteChip table, @path:L1-L2 slice picker, and PNG/JPEG/WebP image attachment"
 
 [[tool]]
 id = "haft_model"
@@ -28,7 +29,7 @@ tier = "tier1"
 position = "below"
 status = "planned_m3"
 plane = "HM"
-summary = "Live 4-wire provider & effort switcher (OpenAI Responses/Astra, Anthropic Messages, Gemini, OpenAI Chat) stripping foreign ProviderSig bytes"
+summary = "4-wire provider & /effort switcher isolating (provider_id, wire_kind) ProviderSig tokens, plus 0600 login/logout credential store"
 
 [[tool]]
 id = "haft_dag"
@@ -36,7 +37,7 @@ tier = "tier1"
 position = "below"
 status = "planned_m3"
 plane = "HM"
-summary = "Append-only Transcript DAG branch/rewind/resume navigator (/tree) and lossless compaction Cut(kappa) projector"
+summary = "Append-only Transcript DAG rewind/fork/resume navigator (Alt+T / /tree) and standalone Cut(kappa) context projector"
 
 [[tool]]
 id = "haft_fleet"
@@ -44,7 +45,7 @@ tier = "tier1"
 position = "below"
 status = "planned_m3"
 plane = "HM"
-summary = "Scoped parallel subagent tree coordinator with attenuated fuel budgets, FIFO mailboxes, monotonic fleet strip, and AgentInspector"
+summary = "Scoped parallel subagent tree coordinator with reserve-at-spawn/refund-at-settle fuel, FIFO mailboxes, and AgentInspector"
 
 [[tool]]
 id = "haft_handoff"
@@ -52,7 +53,7 @@ tier = "tier1"
 position = "below"
 status = "planned_m5"
 plane = "HM"
-summary = "Zero-retyping /dev/tty LendTty and structured collet.loc.v1 / UnifiedPatch emitters into strop, seam, and tally seal"
+summary = "Zero-retyping /dev/tty LendTty and structured collet.loc.v1 (haft locs) / UnifiedPatch / AST-splice emitters into strop, seam, and kerf"
 
 [[tool]]
 id = "haft_jsonl"
@@ -60,7 +61,7 @@ tier = "tier1"
 position = "below"
 status = "planned_m5"
 plane = "M"
-summary = "Schema-locked #[tauten::persisted] Stream<Rec<s>> headless batch and inspection streams (run, sessions, show, usage)"
+summary = "Schema-locked #[tauten::persisted] StreamRec<T> CLI plane (run, sessions, show, usage, doctor, gc) with zero array envelopes"
 
 # ============================================================================
 # 2. Borrowed Workshop Peers (Permanently Outside Haft's Codebase)
@@ -99,14 +100,6 @@ plane = "HM"
 summary = "Collet PTY output recall ring emitting exact prior command output blocks"
 
 [[tool]]
-id = "gauge"
-tier = "borrowed"
-position = "below"
-status = "shipped"
-plane = "HM"
-summary = "Collet live cgroup, port, and process-tree telemetry inspector"
-
-[[tool]]
 id = "strop"
 tier = "borrowed"
 position = "below"
@@ -139,25 +132,43 @@ plane = "M"
 summary = "Streaming analytical SQL engine over newline-delimited JSONL"
 
 # ============================================================================
-# 3. Owned Tier-1 Operator Morphisms
+# 3. Negative-Control Degenerate Tools (Must Be Rejected by C1 / C2 / C4)
+# ============================================================================
+
+[[tool]]
+id = "ansi_prose_scraper"
+tier = "negative_control"
+position = "below"
+status = "shipped"
+plane = "M"
+summary = "Degenerate regex/ANSI prose scraper over human terminal transcripts (violates Closure C1 Zero-Scraping)"
+
+[[tool]]
+id = "manual_path_retyper"
+tier = "negative_control"
+position = "below"
+status = "shipped"
+plane = "H"
+summary = "Degenerate manual path:line copy-and-retype editor workflow (violates Closure C2 Zero-Retyping)"
+
+[[tool]]
+id = "mutating_inspector"
+tier = "negative_control"
+position = "below"
+status = "shipped"
+plane = "M"
+summary = "Degenerate health check that silently deletes blobs/sessions without explicit GC command (violates Closure C4 Read-Only Observation)"
+
+# ============================================================================
+# 4. Owned Tier-1 Operator Morphisms (27 Individually Irredundant Operators)
 # ============================================================================
 
 [[operator]]
 id = "haft.interactive_turn"
 tool = "haft_turn"
-input = "PromptInput"
-output = "StableViewport"
+input = "PromptText"
+output = "ActiveSession"
 status = "planned_m4"
-scrapes_structured_prose = false
-requires_retype = false
-violates_c4 = false
-
-[[operator]]
-id = "haft.session_turn"
-tool = "haft_turn"
-input = "PromptInput"
-output = "LiveSession"
-status = "planned_m3"
 scrapes_structured_prose = false
 requires_retype = false
 violates_c4 = false
@@ -165,28 +176,38 @@ violates_c4 = false
 [[operator]]
 id = "haft.stdin_turn"
 tool = "haft_turn"
-input = "OutputBlob"
-output = "LiveSession"
+input = "PipeBlob"
+output = "ActiveSession"
 status = "planned_m5"
 scrapes_structured_prose = false
 requires_retype = false
 violates_c4 = false
 
 [[operator]]
-id = "haft.packet_turn"
+id = "haft.hydrate_packet"
 tool = "haft_turn"
 input = "TallyPacket"
-output = "LiveSession"
+output = "ActiveSession"
 status = "planned_m5"
 scrapes_structured_prose = false
 requires_retype = false
 violates_c4 = false
 
 [[operator]]
-id = "haft.env_turn"
+id = "haft.sandboxed_turn"
 tool = "haft_turn"
-input = "HermeticExec"
-output = "LiveSession"
+input = "SandboxedWorktree"
+output = "SandboxedCandidate"
+status = "planned_m5"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.pre_tool_intent"
+tool = "haft_turn"
+input = "PromptText"
+output = "ToolIntent"
 status = "planned_m3"
 scrapes_structured_prose = false
 requires_retype = false
@@ -196,17 +217,17 @@ violates_c4 = false
 id = "haft.consent_turn"
 tool = "haft_turn"
 input = "ToolIntent"
-output = "JudgedExecution"
+output = "ConsentedExecution"
 status = "planned_m4"
 scrapes_structured_prose = false
 requires_retype = false
 violates_c4 = false
 
 [[operator]]
-id = "haft.pre_tool_intent"
+id = "haft.exec_cmd"
 tool = "haft_turn"
-input = "PromptInput"
-output = "ToolIntent"
+input = "ActiveSession"
+output = "HermeticCmd"
 status = "planned_m3"
 scrapes_structured_prose = false
 requires_retype = false
@@ -215,8 +236,8 @@ violates_c4 = false
 [[operator]]
 id = "haft.copy_selection"
 tool = "haft_turn"
-input = "LiveSession"
-output = "CleanSourceText"
+input = "ActiveSession"
+output = "ClipboardBlob"
 status = "planned_m4"
 scrapes_structured_prose = false
 requires_retype = false
@@ -225,8 +246,8 @@ violates_c4 = false
 [[operator]]
 id = "haft.steer_or_cancel"
 tool = "haft_turn"
-input = "LiveSession"
-output = "SteeredOrAbortedSession"
+input = "ActiveSession"
+output = "SteeredOrAbortedTurn"
 status = "planned_m3"
 scrapes_structured_prose = false
 requires_retype = false
@@ -236,7 +257,7 @@ violates_c4 = false
 id = "haft.fold_paste"
 tool = "haft_composer"
 input = "ClipboardBlob"
-output = "PromptInput"
+output = "PromptText"
 status = "planned_m4"
 scrapes_structured_prose = false
 requires_retype = false
@@ -245,8 +266,8 @@ violates_c4 = false
 [[operator]]
 id = "haft.attach_media"
 tool = "haft_composer"
-input = "MediaSource"
-output = "PromptInput"
+input = "MediaAttachment"
+output = "PromptText"
 status = "planned_m4"
 scrapes_structured_prose = false
 requires_retype = false
@@ -255,8 +276,28 @@ violates_c4 = false
 [[operator]]
 id = "haft.switch_model"
 tool = "haft_model"
-input = "ModelSwitchReq"
-output = "SwitchedProviderSession"
+input = "ActiveSession"
+output = "SwitchedModelSession"
+status = "planned_m3"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.login_verify"
+tool = "haft_model"
+input = "StateStore"
+output = "VerifiedCredential"
+status = "planned_m3"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.logout_revoke"
+tool = "haft_model"
+input = "VerifiedCredential"
+output = "RevokedAuthStore"
 status = "planned_m3"
 scrapes_structured_prose = false
 requires_retype = false
@@ -265,7 +306,7 @@ violates_c4 = false
 [[operator]]
 id = "haft.branch_tree"
 tool = "haft_dag"
-input = "BranchCursor"
+input = "ActiveSession"
 output = "BranchedSession"
 status = "planned_m3"
 scrapes_structured_prose = false
@@ -273,10 +314,10 @@ requires_retype = false
 violates_c4 = false
 
 [[operator]]
-id = "haft.resume_selected"
+id = "haft.resume_session"
 tool = "haft_dag"
-input = "SelectedRec<SessionMeta>"
-output = "LiveSession"
+input = "SessionRef"
+output = "ActiveSession"
 status = "planned_m5"
 scrapes_structured_prose = false
 requires_retype = false
@@ -285,9 +326,9 @@ violates_c4 = false
 [[operator]]
 id = "haft.compact_cut"
 tool = "haft_dag"
-input = "TallyPacket"
+input = "ActiveSession"
 output = "CompactedSession"
-status = "planned_m4"
+status = "planned_m3"
 scrapes_structured_prose = false
 requires_retype = false
 violates_c4 = false
@@ -295,18 +336,18 @@ violates_c4 = false
 [[operator]]
 id = "haft.delegate_fleet"
 tool = "haft_fleet"
-input = "FleetBrief"
-output = "MonitoredFleetSession"
+input = "ActiveSession"
+output = "FleetSession"
 status = "planned_m3"
 scrapes_structured_prose = false
 requires_retype = false
 violates_c4 = false
 
 [[operator]]
-id = "haft.emit_loc"
+id = "haft.locs"
 tool = "haft_handoff"
-input = "LiveSession"
-output = "ColletLoc"
+input = "SessionRef"
+output = "StreamRec<ColletLoc>"
 status = "planned_m5"
 scrapes_structured_prose = false
 requires_retype = false
@@ -315,7 +356,7 @@ violates_c4 = false
 [[operator]]
 id = "haft.emit_diff"
 tool = "haft_handoff"
-input = "LiveSession"
+input = "ActiveSession"
 output = "UnifiedPatch"
 status = "planned_m5"
 scrapes_structured_prose = false
@@ -323,20 +364,10 @@ requires_retype = false
 violates_c4 = false
 
 [[operator]]
-id = "haft.patch_in_turn"
+id = "haft.plan_splice"
 tool = "haft_handoff"
-input = "UnifiedPatch"
-output = "CandidateDiff"
-status = "planned_m5"
-scrapes_structured_prose = false
-requires_retype = false
-violates_c4 = false
-
-[[operator]]
-id = "haft.contained_diff"
-tool = "haft_handoff"
-input = "ContainedSession"
-output = "CandidateWorktree"
+input = "RepoWorktree"
+output = "SpliceSpec"
 status = "planned_m5"
 scrapes_structured_prose = false
 requires_retype = false
@@ -345,9 +376,9 @@ violates_c4 = false
 [[operator]]
 id = "haft.run_jsonl"
 tool = "haft_jsonl"
-input = "BatchPrompt"
+input = "PromptText"
 output = "StreamRec<TurnEvent>"
-status = "planned_m5"
+status = "planned_m3"
 scrapes_structured_prose = false
 requires_retype = false
 violates_c4 = false
@@ -355,7 +386,7 @@ violates_c4 = false
 [[operator]]
 id = "haft.sessions_jsonl"
 tool = "haft_jsonl"
-input = "SessionQuery"
+input = "StateStore"
 output = "StreamRec<SessionMeta>"
 status = "planned_m5"
 scrapes_structured_prose = false
@@ -375,22 +406,42 @@ violates_c4 = false
 [[operator]]
 id = "haft.usage_jsonl"
 tool = "haft_jsonl"
-input = "UsageQuery"
+input = "StateStore"
 output = "StreamRec<UsageLedger>"
 status = "planned_m5"
 scrapes_structured_prose = false
 requires_retype = false
 violates_c4 = false
 
+[[operator]]
+id = "haft.doctor_jsonl"
+tool = "haft_jsonl"
+input = "StateStore"
+output = "StreamRec<DoctorCheck>"
+status = "planned_m5"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.gc_jsonl"
+tool = "haft_jsonl"
+input = "StreamRec<DoctorCheck>"
+output = "StreamRec<GcReceipt>"
+status = "planned_m5"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
 # ============================================================================
-# 4. Borrowed Workshop Peer Morphisms
+# 5. Borrowed Workshop Peer Morphisms
 # ============================================================================
 
 [[operator]]
 id = "reel.last_block"
 tool = "reel"
 input = "PtySession"
-output = "OutputBlob"
+output = "PipeBlob"
 status = "shipped"
 scrapes_structured_prose = false
 requires_retype = false
@@ -400,7 +451,17 @@ violates_c4 = false
 id = "stride.pick_session"
 tool = "stride"
 input = "StreamRec<SessionMeta>"
-output = "SelectedRec<SessionMeta>"
+output = "SessionRef"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "stride.pick_block"
+tool = "stride"
+input = "StreamRec<TranscriptBlock>"
+output = "SelectedRec<TranscriptBlock>"
 status = "shipped"
 scrapes_structured_prose = false
 requires_retype = false
@@ -409,7 +470,7 @@ violates_c4 = false
 [[operator]]
 id = "tally.packet"
 tool = "tally"
-input = "WorktreeRef"
+input = "RepoWorktree"
 output = "TallyPacket"
 status = "shipped"
 scrapes_structured_prose = false
@@ -417,10 +478,10 @@ requires_retype = false
 violates_c4 = false
 
 [[operator]]
-id = "tally.box_wrap"
+id = "tally.box_enter"
 tool = "tally"
-input = "LiveSession"
-output = "ContainedSession"
+input = "RepoWorktree"
+output = "SandboxedWorktree"
 status = "shipped"
 scrapes_structured_prose = false
 requires_retype = false
@@ -439,7 +500,7 @@ violates_c4 = false
 [[operator]]
 id = "tally.seal"
 tool = "tally"
-input = "CandidateWorktree"
+input = "SandboxedCandidate"
 output = "SealedCommit"
 status = "shipped"
 scrapes_structured_prose = false
@@ -449,18 +510,8 @@ violates_c4 = false
 [[operator]]
 id = "strop.open_loc"
 tool = "strop"
-input = "ColletLoc"
-output = "EditorSession"
-status = "shipped"
-scrapes_structured_prose = false
-requires_retype = false
-violates_c4 = false
-
-[[operator]]
-id = "strop.open_nul_loc"
-tool = "strop"
-input = "NulLoc"
-output = "EditorSession"
+input = "StreamRec<ColletLoc>"
+output = "EditorAtLoc"
 status = "shipped"
 scrapes_structured_prose = false
 requires_retype = false
@@ -470,7 +521,7 @@ violates_c4 = false
 id = "seam.locate_nul"
 tool = "seam"
 input = "UnifiedPatch"
-output = "NulLoc"
+output = "StreamRec<ColletLoc>"
 status = "shipped"
 scrapes_structured_prose = false
 requires_retype = false
@@ -479,8 +530,8 @@ violates_c4 = false
 [[operator]]
 id = "seam.review_patch"
 tool = "seam"
-input = "CandidateDiff"
-output = "ReviewedHunks"
+input = "UnifiedPatch"
+output = "StagedHunks"
 status = "shipped"
 scrapes_structured_prose = false
 requires_retype = false
@@ -499,8 +550,8 @@ violates_c4 = false
 [[operator]]
 id = "grip.run_env"
 tool = "gripsack"
-input = "EnvCmd"
-output = "HermeticExec"
+input = "HermeticCmd"
+output = "PipeBlob"
 status = "shipped"
 scrapes_structured_prose = false
 requires_retype = false
@@ -516,12 +567,36 @@ scrapes_structured_prose = false
 requires_retype = false
 violates_c4 = false
 
+# ============================================================================
+# 6. Negative-Control Closure-Violating Morphisms (Calibrating C1, C2, C4)
+# ============================================================================
+
 [[operator]]
-id = "gauge.tree_jsonl"
-tool = "gauge"
-input = "ProcQuery"
-output = "StreamRec<Proc>"
+id = "bad.scrape_terminal_prose"
+tool = "ansi_prose_scraper"
+input = "SessionRef"
+output = "SelectedRec<TranscriptBlock>"
+status = "shipped"
+scrapes_structured_prose = true
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "bad.manual_retype_loc"
+tool = "manual_path_retyper"
+input = "SessionRef"
+output = "EditorAtLoc"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = true
+violates_c4 = false
+
+[[operator]]
+id = "bad.mutating_health_prune"
+tool = "mutating_inspector"
+input = "StateStore"
+output = "StreamRec<GcReceipt>"
 status = "shipped"
 scrapes_structured_prose = false
 requires_retype = false
-violates_c4 = false
+violates_c4 = true

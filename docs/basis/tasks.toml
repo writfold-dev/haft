@@ -1,12 +1,13 @@
-# External executable catalogue of 24 real daily coding-agent workflows (T01-T24).
-# Embedded via include_str! in pure tests/basis.rs (effects = []).
-# Every task resolves in k <= 3 typed stages across haft + workshop peers with zero scraping or retyping.
+# External executable catalogue of 26 real daily coding-agent workflows (T01-T26).
+# Embedded via include_str! in pure tests/basis.rs (effects = []) and verified by scripts/check_basis.py.
+# Every task has a distinct (start_carrier, goal_carrier) pair, resolves in k <= 3 typed stages
+# under closures C1-C5, and exercises >= 1 owned haft operator with 100% operator irredundancy.
 
 [[task]]
 id = "T01"
-name = "Stream a long multi-block markdown + code + table answer while scrolled up without row reflow or scroll jitter"
-start_carrier = "PromptInput"
-goal_carrier = "StableViewport"
+name = "Stream a multi-block Construct-Close Markdown + code + table answer while scrolled up without upward row reflow or scroll jitter"
+start_carrier = "PromptText"
+goal_carrier = "ActiveSession"
 max_k = 3
 milestone = "M4"
 expected_target_pass = true
@@ -14,9 +15,9 @@ witness = ["haft.interactive_turn"]
 
 [[task]]
 id = "T02"
-name = "Queue a steering correction while a turn streams, or press Esc / TakeBack to abort cleanly without HTTP 400 wedge"
-start_carrier = "LiveSession"
-goal_carrier = "SteeredOrAbortedSession"
+name = "Queue a mid-turn steering correction, or press Esc / TakeBack to abort cleanly with StopReason::Cancelled and zero HTTP 400 wedge"
+start_carrier = "ActiveSession"
+goal_carrier = "SteeredOrAbortedTurn"
 max_k = 3
 milestone = "M3"
 expected_target_pass = true
@@ -24,29 +25,29 @@ witness = ["haft.steer_or_cancel"]
 
 [[task]]
 id = "T03"
-name = "Paste a 300-line stack trace as a foldable paste chip, inspect/edit inline, and send without drowning the prompt"
+name = "Paste a 300-line stack trace as a foldable PasteChip, inspect/edit inline, and send into a live turn"
 start_carrier = "ClipboardBlob"
-goal_carrier = "LiveSession"
+goal_carrier = "ActiveSession"
 max_k = 3
 milestone = "M4"
 expected_target_pass = true
-witness = ["haft.fold_paste", "haft.session_turn"]
+witness = ["haft.fold_paste", "haft.interactive_turn"]
 
 [[task]]
 id = "T04"
-name = "Attach a UI screenshot (@shot.png) + @src/view.rs:40-90 slice and verify image digest receipt before/after sending"
-start_carrier = "MediaSource"
-goal_carrier = "LiveSession"
+name = "Attach a UI screenshot (@shot.png) + @src/view.rs:40-90 slice and verify SHA-256 image digest receipt in a live turn"
+start_carrier = "MediaAttachment"
+goal_carrier = "ActiveSession"
 max_k = 3
 milestone = "M4"
 expected_target_pass = true
-witness = ["haft.attach_media", "haft.session_turn"]
+witness = ["haft.attach_media", "haft.interactive_turn"]
 
 [[task]]
 id = "T05"
-name = "Pipe the last failed shell build output from Collet reel straight into a fresh agent turn with zero copy-paste"
+name = "Pipe the last failed shell build output from Collet reel straight into a fresh agent turn via --stdin-attachment"
 start_carrier = "PtySession"
-goal_carrier = "LiveSession"
+goal_carrier = "ActiveSession"
 max_k = 3
 milestone = "M5"
 expected_target_pass = true
@@ -54,9 +55,9 @@ witness = ["reel.last_block", "haft.stdin_turn"]
 
 [[task]]
 id = "T06"
-name = "Switch mid-session from OpenAI/Astra (Responses) to Anthropic (Messages) or Gemini with effort slider and zero signature 400s"
-start_carrier = "ModelSwitchReq"
-goal_carrier = "SwitchedProviderSession"
+name = "Switch mid-session across OpenAI/Astra, Anthropic, Gemini, or Kimi/Z.ai Chat with /effort slider and (provider_id, wire_kind) ProviderSig isolation"
+start_carrier = "ActiveSession"
+goal_carrier = "SwitchedModelSession"
 max_k = 3
 milestone = "M3"
 expected_target_pass = true
@@ -64,8 +65,8 @@ witness = ["haft.switch_model"]
 
 [[task]]
 id = "T07"
-name = "Inspect real provider-reported prompt-cache hit rates and remaining plan quota windows (5H / WK) as streaming JSONL"
-start_carrier = "UsageQuery"
+name = "Inspect provider-reported prompt-cache hit rates and remaining plan quota windows (5H / WK) as streaming JSONL"
+start_carrier = "StateStore"
 goal_carrier = "StreamRec<UsageLedger>"
 max_k = 3
 milestone = "M5"
@@ -74,8 +75,8 @@ witness = ["haft.usage_jsonl"]
 
 [[task]]
 id = "T08"
-name = "Rewind 2 failed turns and fork an alternative approach while keeping the abandoned branch intact in /tree"
-start_carrier = "BranchCursor"
+name = "Rewind or fork from an earlier turn-boundary node via Alt+T / /tree while keeping all branch heads reachable"
+start_carrier = "ActiveSession"
 goal_carrier = "BranchedSession"
 max_k = 3
 milestone = "M3"
@@ -85,28 +86,28 @@ witness = ["haft.branch_tree"]
 [[task]]
 id = "T09"
 name = "Fuzzy-pick an earlier session across branches via stride pick (zero jq) and resume at its exact leaf"
-start_carrier = "SessionQuery"
-goal_carrier = "LiveSession"
+start_carrier = "StateStore"
+goal_carrier = "ActiveSession"
 max_k = 3
 milestone = "M5"
 expected_target_pass = true
-witness = ["haft.sessions_jsonl", "stride.pick_session", "haft.resume_selected"]
+witness = ["haft.sessions_jsonl", "stride.pick_session", "haft.resume_session"]
 
 [[task]]
 id = "T10"
-name = "Compact a 180k-token session while automatically re-anchoring active tally obligations and keeping pre-cut blocks in Ctrl+O"
-start_carrier = "WorktreeRef"
+name = "Compact an oversized session standalone via Cut(kappa) (with optional tally packet enrichment when present) while keeping pre-cut blocks in Ctrl+O"
+start_carrier = "ActiveSession"
 goal_carrier = "CompactedSession"
 max_k = 3
-milestone = "M5"
+milestone = "M3"
 expected_target_pass = true
-witness = ["tally.packet", "haft.compact_cut"]
+witness = ["haft.compact_cut"]
 
 [[task]]
 id = "T11"
-name = "Fan out 3 parallel read-only research subagents + 1 writer subagent, monitor monotonic token/time columns, and inspect a child"
-start_carrier = "FleetBrief"
-goal_carrier = "MonitoredFleetSession"
+name = "Fan out parallel read-only + writer subagents with reserve-at-spawn/refund-at-settle fuel, monitor monotonic columns, and inspect a child"
+start_carrier = "ActiveSession"
+goal_carrier = "FleetSession"
 max_k = 3
 milestone = "M3"
 expected_target_pass = true
@@ -114,38 +115,38 @@ witness = ["haft.delegate_fleet"]
 
 [[task]]
 id = "T12"
-name = "Approve or deny a high-blast-radius command in a frame-stamped box immune to buffered Enter typeahead"
-start_carrier = "ToolIntent"
-goal_carrier = "JudgedExecution"
+name = "Evaluate a high-blast-radius tool intent and approve or deny it in a frame-stamped box (t_last_empty >= t_gave + delta)"
+start_carrier = "PromptText"
+goal_carrier = "ConsentedExecution"
 max_k = 3
 milestone = "M4"
 expected_target_pass = true
-witness = ["haft.consent_turn"]
+witness = ["haft.pre_tool_intent", "haft.consent_turn"]
 
 [[task]]
 id = "T13"
-name = "Run an entire interactive haft coding session inside tally box (OS bwrap RO .git/.tally candidate worktree)"
-start_carrier = "PromptInput"
-goal_carrier = "ContainedSession"
+name = "Enter tally box (OS bwrap RO .git/.tally + PID namespace) and run an interactive contained haft coding session inside it"
+start_carrier = "RepoWorktree"
+goal_carrier = "SandboxedCandidate"
 max_k = 3
 milestone = "M5"
 expected_target_pass = true
-witness = ["haft.session_turn", "tally.box_wrap"]
+witness = ["tally.box_enter", "haft.sandboxed_turn"]
 
 [[task]]
 id = "T14"
-name = "Cold-start a session hydrated with tally's < 8 KiB anti-rot epistemic handover packet"
-start_carrier = "WorktreeRef"
-goal_carrier = "LiveSession"
+name = "Cold-start an interactive haft session hydrated with tally's < 8 KiB anti-rot epistemic handover packet"
+start_carrier = "RepoWorktree"
+goal_carrier = "ActiveSession"
 max_k = 3
 milestone = "M5"
 expected_target_pass = true
-witness = ["tally.packet", "haft.packet_turn"]
+witness = ["tally.packet", "haft.hydrate_packet"]
 
 [[task]]
 id = "T15"
-name = "Check pre-tool file-edit impact & stale witness drift via < 15 ms tally hook JSONL seam without linking tally in-process"
-start_carrier = "PromptInput"
+name = "Check pre-tool file-edit impact & witness drift via < 15 ms external tally hook JSONL seam without linking tally in-process"
+start_carrier = "PromptText"
 goal_carrier = "HookVerdict"
 max_k = 3
 milestone = "M5"
@@ -154,59 +155,59 @@ witness = ["haft.pre_tool_intent", "tally.hook_guard"]
 
 [[task]]
 id = "T16"
-name = "Seal a completed contained agent session onto the host Git branch only after all diff-owed tally gates & hunk pins pass"
-start_carrier = "ContainedSession"
+name = "Run a contained haft session inside tally box and promote the resulting candidate worktree onto the host Git branch via tally seal"
+start_carrier = "RepoWorktree"
 goal_carrier = "SealedCommit"
 max_k = 3
 milestone = "M5"
 expected_target_pass = true
-witness = ["haft.contained_diff", "tally.seal"]
+witness = ["tally.box_enter", "haft.sandboxed_turn", "tally.seal"]
 
 [[task]]
 id = "T17"
-name = "Jump from a tool receipt, compiler diagnostic, or transcript @path:line directly into strop at exact (path, line, col)"
-start_carrier = "LiveSession"
-goal_carrier = "EditorSession"
+name = "Emit structured collet.loc.v1 citations/diagnostics via haft locs (or LendTty) and open strop at exact (path, line, col)"
+start_carrier = "SessionRef"
+goal_carrier = "EditorAtLoc"
 max_k = 3
 milestone = "M5"
 expected_target_pass = true
-witness = ["haft.emit_loc", "strop.open_loc"]
+witness = ["haft.locs", "strop.open_loc"]
 
 [[task]]
 id = "T18"
-name = "Open the current turn's or session's candidate diff in Collet seam, stage selected hunks, or jump from a diff line into strop"
-start_carrier = "LiveSession"
-goal_carrier = "EditorSession"
+name = "Open the live session's candidate UnifiedPatch in Collet seam (/seam) and jump from a diff hunk directly into strop"
+start_carrier = "ActiveSession"
+goal_carrier = "EditorAtLoc"
 max_k = 3
 milestone = "M5"
 expected_target_pass = true
-witness = ["haft.emit_diff", "seam.locate_nul", "strop.open_nul_loc"]
+witness = ["haft.emit_diff", "seam.locate_nul", "strop.open_loc"]
 
 [[task]]
 id = "T19"
-name = "Perform a multi-file concrete-syntax refactor via kerf inside the agent turn and review the resulting unified diff in seam"
-start_carrier = "SpliceSpec"
-goal_carrier = "ReviewedHunks"
+name = "Plan a multi-file concrete-syntax refactor in haft, execute the AST splice via kerf, and review/stage hunks in Collet seam"
+start_carrier = "RepoWorktree"
+goal_carrier = "StagedHunks"
 max_k = 3
 milestone = "M5"
 expected_target_pass = true
-witness = ["kerf.splice_ast", "haft.patch_in_turn", "seam.review_patch"]
+witness = ["haft.plan_splice", "kerf.splice_ast", "seam.review_patch"]
 
 [[task]]
 id = "T20"
-name = "Execute project tests/linters inside a pinned hermetic gripsack environment from an agent tool call"
-start_carrier = "EnvCmd"
-goal_carrier = "LiveSession"
+name = "Dispatch a project test/linter command from a haft agent tool call into a pinned hermetic gripsack environment (grip run)"
+start_carrier = "ActiveSession"
+goal_carrier = "PipeBlob"
 max_k = 3
 milestone = "M3"
 expected_target_pass = true
-witness = ["grip.run_env", "haft.env_turn"]
+witness = ["haft.exec_cmd", "grip.run_env"]
 
 [[task]]
 id = "T21"
-name = "Copy a 60-line wrapped Rust block from the transcript to the system/OSC-52 clipboard with zero gutters or hard-wrap breaks"
-start_carrier = "LiveSession"
-goal_carrier = "CleanSourceText"
+name = "Copy a 60-line wrapped Rust block by slicing immutable Block.source bytes to the clipboard with zero gutters, tabs corruption, or soft-wrap breaks"
+start_carrier = "ActiveSession"
+goal_carrier = "ClipboardBlob"
 max_k = 3
 milestone = "M4"
 expected_target_pass = true
@@ -214,18 +215,18 @@ witness = ["haft.copy_selection"]
 
 [[task]]
 id = "T22"
-name = "Run a deterministic headless batch task (--jsonl) and pipe streamed turn/tool events directly into CI or another script"
-start_carrier = "BatchPrompt"
+name = "Run a deterministic headless batch task (haft run --jsonl) and stream turn/tool events directly into CI or an orchestrator"
+start_carrier = "PromptText"
 goal_carrier = "StreamRec<TurnEvent>"
 max_k = 3
-milestone = "M5"
+milestone = "M3"
 expected_target_pass = true
 witness = ["haft.run_jsonl"]
 
 [[task]]
 id = "T23"
-name = "Query cross-session token cost, cache efficiency, and tool-failure classes with SQL via duckdb over --jsonl"
-start_carrier = "UsageQuery"
+name = "Query cross-session token cost, cache efficiency, and tool-failure classes with SQL via duckdb over haft usage --jsonl"
+start_carrier = "StateStore"
 goal_carrier = "AnalyticsTable"
 max_k = 3
 milestone = "M5"
@@ -234,10 +235,30 @@ witness = ["haft.usage_jsonl", "duckdb.sql_usage"]
 
 [[task]]
 id = "T24"
-name = "Inspect live background tool/subagent process cgroups, ports, and memory pressure in Collet gauge"
-start_carrier = "ProcQuery"
-goal_carrier = "StreamRec<Proc>"
+name = "Stream immutable transcript blocks of a saved session or branch via haft show --jsonl into stride pick (zero jq) to inspect tool receipts"
+start_carrier = "SessionRef"
+goal_carrier = "SelectedRec<TranscriptBlock>"
+max_k = 3
+milestone = "M5"
+expected_target_pass = true
+witness = ["haft.show_jsonl", "stride.pick_block"]
+
+[[task]]
+id = "T25"
+name = "Verify and store 0600 OAuth PKCE or --api-key-stdin provider credentials via haft login and cleanly revoke them via haft logout"
+start_carrier = "StateStore"
+goal_carrier = "RevokedAuthStore"
 max_k = 3
 milestone = "M3"
 expected_target_pass = true
-witness = ["gauge.tree_jsonl"]
+witness = ["haft.login_verify", "haft.logout_revoke"]
+
+[[task]]
+id = "T26"
+name = "Audit /dev/tty, 0600 auth store, and workshop peers via haft doctor --jsonl, then reclaim unreferenced blobs via haft gc --jsonl"
+start_carrier = "StateStore"
+goal_carrier = "StreamRec<GcReceipt>"
+max_k = 3
+milestone = "M5"
+expected_target_pass = true
+witness = ["haft.doctor_jsonl", "haft.gc_jsonl"]

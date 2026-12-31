@@ -2,18 +2,18 @@
 
 This directory specifies **what `haft` looks like on `/dev/tty`**, cell for cell, tone for tone, across dark (**Obsidian Graphite** `#131417`), light (**Cotton Paper** `#FAFAFB`), ANSI-16, and `NO_COLOR` / ASCII (`HAFT_ASCII=1`) terminals.
 
-Every screen in this directory was curated directly from the highest-craft surfaces of `writfold-agent`—**stripped 100% clean** of legacy KB, `/show-plan`, `/goal`, `/reports`, in-process `Commit`, and rejected layout drafts—so implementation agents building `crates/haft-view` match the exact Swiss Grid visual bar while keeping the codebase compact (`~4,700` prod SLOC in Ring 4).
+Every screen in this directory was curated directly from the highest-craft surfaces of `writfold-agent`—**stripped 100% clean** of legacy KB, `/show-plan`, `/goal`, `/reports`, in-process `Commit`, and rejected layout drafts—so implementation agents building `crates/haft-view` match the exact Swiss Grid visual bar while keeping Ring 4 compact (`~6.0k–8.5k` prod SLOC advisory scale band).
 
 ## Governing Rules Before Touching Any Row, Glyph, Tone, or Key
 
-1. **Read the authoritative contract first:** [RFC 4 (`2026-12-31-surface-visuals-and-look-plates.md`)](../rfcs/2026-12-31-surface-visuals-and-look-plates.md) fixes the formal projection signature `render(&SessionState, &UiState, Size) -> LaidFrame`, the semantic `.plate` golden format, and the 6 `FrameAuditor` invariants (`INV-GRID`, `INV-KEYCAP`, `INV-ALIGN`, `INV-CONTRAST >= 4.5:1`, `INV-ACCENT`, `INV-NO-COLOR`).
+1. **Read the authoritative contract first:** [RFC 4 (`2026-12-31-surface-visuals-and-look-plates.md`)](../rfcs/2026-12-31-surface-visuals-and-look-plates.md) fixes the formal projection signature `render(&SessionState, &UiState, ThemeSpec, TermSize, MonoMs) -> LaidFrame`, the prefix-free `Alt+T` `/tree` binding (superseding historical `esc esc rewind` hints captured in legacy Writfold `src/*.txt` frames so `Key::Esc` stays strictly 1-key prefix-free!), the semantic `.plate` golden format, and the 6 `FrameAuditor` invariants (`INV-GRID`, `INV-KEYCAP`, `INV-ALIGN`, `INV-CONTRAST >= 4.5:1`, `INV-ACCENT`, `INV-NO-COLOR`).
 2. **Closed semantic palette:** Check every change against [language.md](language.md) and use **only** semantic roles from [palette.md](palette.md) and [syntax.md](syntax.md). Zero raw `#rrggbb` literals outside the palette table; adding a new tone requires owner sign-off and an RFC amendment (Iron Law 1).
 3. **Deterministic SVG regeneration:** Every frame in `screens/`, `commands/`, `statusline/`, `sticky/`, `agents/`, `approval/`, `modes/`, `pastes/`, `paths/`, `picture-input/`, `providers/`, `login/`, `effort/`, `usage/`, `waiting/`, and `select/` is generated deterministically from `src/*.txt` using Python's standard library alone:
    ```sh
    python3 docs/design/render.py          # regenerate all SVGs and Markdown galleries
    python3 docs/design/render.py --check  # CI gate: exit 1 on any drift or width overflow
    ```
-4. **Executable Look-Plates (`.plate`) in M4:** During M4 (`crates/haft-view/tests/look_plates.rs`), each reference screen below becomes a single semantic-token `.plate` golden (2D character grid + semantic token RLE, never duplicated per theme) swept automatically across **4 palettes × 6 widths (`48, 60, 80, 100, 120, 140`)** by `FrameAuditor`.
+4. **Executable Look-Plates (`.plate`) in M4:** During M4 (`crates/haft-view/tests/look_plates.rs`), each reference screen below becomes a single semantic-token `.plate` golden (2D character grid + semantic token RLE, never duplicated per theme) swept automatically across **4 palettes × all 261 integer widths (`40..=300`)** by `FrameAuditor`.
 
 ---
 
@@ -38,7 +38,7 @@ Every screen in this directory was curated directly from the highest-craft surfa
 | **[login.md](login.md)** | Full-screen `/login` & `/logout` overlay: OAuth PKCE browser sign-in, masked API-key paste, zero-cost model-list verification, `401`/`403`/timeout outcomes, `0600` credential store, 80/60 cols & ASCII | `M2`, `H4`, `H6`, `T06` |
 | **[effort.md](effort.md)** | `/effort` track slider (`●` active vs `▼` cursor, `default` left of divider), integrated `/model` + `←/→` effort selection, 3-to-7 stop scaling down to 60 cols & ASCII ([`effort/overview.svg`](effort/overview.svg)) | `H4`, `H6`, `T06` |
 | **[usage.md](usage.md)** | Full-screen `/usage` (`Overview`, `Session`, `Models` tabs): provider-reported remaining quota meters (`38% left`), 4-step amber/bar/digit activity calendar, per-agent & per-model token/cache tables, `< 96`-col single-column reflow & ASCII | `H4`, `H6`, `T07`, `T23` |
-| **[waiting.md](waiting.md)** | Turn/background posture word (`working`, `waiting`, `asking`, `idle`) + unified subagent & background-task table under the statusline across 80/60/40 cols & ASCII ([`waiting/onepage.svg`](waiting/onepage.svg)) | `H1`, `H2`, `H5`, `T11`, `T24` |
+| **[waiting.md](waiting.md)** | Turn/background posture word (`working`, `waiting`, `asking`, `idle`) + unified subagent & background-task table under the statusline across 80/60/40 cols & ASCII ([`waiting/onepage.svg`](waiting/onepage.svg)) | `H1`, `H2`, `H5`, `T11` |
 | **[select.md](select.md)** | Reversed-attribute drag selection, logical `Selection::text` (`cut_joins`) gutter-free copy across soft wraps, `✓ copied` (program) vs `✓ sent` (OSC-52) feedback, `Ctrl+O` pager selection & `NO_COLOR` | `H1`, `H6`, `T21` |
 
 ---

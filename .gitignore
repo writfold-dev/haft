@@ -6,9 +6,11 @@
 /proofs/.lake/
 /proofs/build/
 
-# TLA+ / TLC state dumps & traces (never commit run debris)
+# TLA+ / TLC & Alloy 6 run debris (never commit state dumps, traces, or solver outputs)
 /models/**/states/
 /models/**/*_TTrace_*
+/models/**/receipt.json
+/alloy-output/
 
 # Fuzzing corpora & crash outputs
 /fuzz/target/
