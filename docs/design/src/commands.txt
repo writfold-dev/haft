@@ -1,0 +1,296 @@
+## list | The command list | partial | One list under the prompt for every command that lists something: #847.
+Typing / opens the list. More text filters it, ↑ ↓ move, Enter runs, Esc closes and keeps the text. The commands that only show something come first, so Enter on a list nobody read changes nothing.
+=
+p ❯ /
+=
+d   commands · enter runs · esc closes
+l ▸ /help         the commands and the keys
+l   /status       sign-in, model, session, run, policy, sandbox
+l   /usage        what the session used, on a screen of its own
+l   /seam         open the work tree diff in seam
+l   /effort       reasoning effort slider
+l   /agents       the agent profiles declared here
+l   /tree         branch and rewind the session DAG
+l   /approvals    the approvals given, with their digests
+d   … 8 more · type to filter
+o ~/work/harbor · fix/timeout-default · 2 changed
+s gpt-6.3-astra · Using ChatGPT plan · auto · ctx 4%
+t idle · ↑↓ move · enter run · tab complete · esc close
+
+## status | /status | built | One block for where the session stands: #850.
+Each row is a fact the harness holds. A fact it does not hold is left out. No key or part of one is ever printed.
+d · status
+d   signed in      Using ChatGPT plan as you · see and limit its use at https://chatgpt.com/settings/usage
+d   model          gpt-6.3-astra · effort medium · 1.05M window
+d   children may use  gpt-6-luna (low, medium)
+d   session        7f3a9c · resumed · 14 prompts · 1 uncertain call
+d   tally          packet hydrated · .tally/ present (external hook seam)
+d   sandbox        bubblewrap · a filter on 41 system calls · 2 tool roots accepted
+d   instructions   ~/workspace/AGENTS.md · AGENTS.md
+d   standing       auto · change held · network asks · folders asks · web off · deliver asks · publish asks · outside asks · report asks
+=
+p ❯ █
+=
+o ~/work/harbor · fix/timeout-default · 2 changed
+s gpt-6.3-astra · Using ChatGPT plan · auto · ctx 4%
+t idle · esc esc rewind · ctrl+o output · ctrl+c clear, twice to exit · shift+tab mode
+
+## model | /model | built | The models this sign-in offers, and the effort: #848.
+On a ChatGPT plan the rows are the account's own catalogue, read once when the list opens. Under the list stands the effort slider of the model in focus ([/effort](effort.md#modelone)): ← → moves it and Enter takes the model and the level together. A name the plan's catalogue lacks, or an effort the model does not take, is answered at once and not set; `--force` sets it anyway. A choice made while a turn runs is used by the turn's next request; a child that is running keeps its model. The status box names the effort when it is not the model's own.
+=
+p ❯ /model
+=
+d   models your plan offers · enter chooses · ctrl+s subagents · esc closes
+l ▸ gpt-6.3-astra       1.05M window · low to max · now medium   in use
+l   another-model       128k window
+l   a-third-model       window not known
+d   subagents use the session's model · ctrl+s allows another for them
+o ~/work/harbor · fix/timeout-default · 2 changed
+s gpt-6.3-astra · effort medium · Using ChatGPT plan · auto · ctx 4%
+t idle · ↑↓ move · enter choose · esc close
+
+## modelsubagents | /model: a model for subagents | built | Allow a model for subagents without editing a file: #1010.
+Ctrl+S allows or disallows the model under the cursor for subagents and marks it. The session's own model is always allowed. A model a project's list removes says so. The first time, the key asks what it means and names the file; after that it only changes it. Only `[model] children` in the operator's own file is edited.
+~ the first time
+=
+p ❯ /model
+=
+d   A subagent may then be started on another-model, at any effort it takes.
+d   This writes ~/.config/haft/config.toml.
+d   ctrl+s allows it · esc leaves things as they are
+o ~/work/harbor · fix/timeout-default · 2 changed
+s gpt-6.3-astra · effort medium · Using ChatGPT plan · auto · ctx 4%
+t idle · ↑↓ move · enter choose · esc close
+
+## modelallowed | /model: what subagents may use | built | The marks: #1010.
+The mark is the right column. What a project removed stays in the list, unmarked, and says why.
+=
+p ❯ /model
+=
+d   models your plan offers · enter chooses · ctrl+s subagents · esc closes
+l   gpt-6.3-astra       1.05M window · low to max · now medium   in use
+l ▸ another-model       128k window                              subagents
+l   a-third-model       window not known                         removed by the project
+o ~/work/harbor · fix/timeout-default · 2 changed
+s gpt-6.3-astra · effort medium · Using ChatGPT plan · auto · ctx 4%
+t idle · ↑↓ move · enter choose · esc close
+
+## resume | /resume | built | The sessions of this work tree: #849. What the model remembers of one: #470.
+The list is the journal directory, read when it opens. A session that cannot be opened is an off row with its reason. Dates are the journal's last write, never "2 h ago". A session only programs sat at says `(by a program)`; opening it takes it from them (#1072).
+=
+p ❯ /resume
+=
+d   sessions of this work tree · enter resumes · esc closes
+l ▸ 7f3a9c04  21 Dec 14:02  14 prompts  settled           Restore the 5 ms default in src/config.rs
+l   c41d07aa  21 Dec 09:40   3 prompts  1 uncertain call  (by a program) Why does the loader…
+l   a09b1201  20 Dec 18:11   9 prompts  interrupted       Add a test for the override
+l - 9d2f31b0  open in another terminal
+l - 55e0aa12  the journal is damaged at line 41
+d   … 12 more · type to filter
+o ~/work/harbor · fix/timeout-default · 2 changed
+s gpt-6.3-astra · Using ChatGPT plan · auto · ctx 4%
+t idle · ↑↓ move · enter resume · esc close
+
+## resume60 | /resume at sixty columns | built | The list's narrow rule: #847. | 60
+The right cell goes first, then the middle is cut. The label stays and no row wraps.
+=
+p ❯ /resume
+=
+d   sessions of this work tree · enter resumes
+l ▸ 7f3a9c04  21 Dec 14:02  14 prompts  settled           Res…
+l   c41d07aa  21 Dec 09:40   3 prompts  1 uncertain call  Why…
+l   a09b1201  20 Dec 18:11   9 prompts  interrupted       Add…
+l - 9d2f31b0  open in another terminal
+l - 55e0aa12  the journal is damaged at line 41
+d   … 12 more · type to filter
+o ~/work/harbor · fix/timeout-default · 2 changed
+s gpt-6.3-astra · Using ChatGPT plan · auto · ctx 4%-
+t idle · ↑↓ move · enter resume · esc close
+
+## tree | /tree | planned | The session's prompts as the tree they are: #855.
+Esc Esc and /tree open the same list. A rewind leaves a branch, and Enter continues from before any prompt, on this branch or one that was left. The work tree is not rewound, and the model is told which files changed since.
+c ❯ Show me the commit that changed it
+p ▸ a41c9e2, the loader rewrite, changed the fallback from 5 to 50.
+=
+p ❯ /tree
+=
+d   prompts of this session · enter continues from before one · the work tree is not rewound
+l   1 Restore the 5 ms default in src/config.rs
+l   2 ├ Does an explicit override still win?            left 21 Dec 14:02 · 2 prompts
+l   3 │ └ Add a test for the override
+l ▸ 4 └ Why did the loader change it?
+l   5   └ Show me the commit that changed it          here
+o ~/work/harbor · fix/timeout-default · 2 changed
+s gpt-6.3-astra · Using ChatGPT plan · auto · ctx 4%
+t idle · ↑↓ move · enter continue from before it · esc close
+
+## compact | /compact | built | A cut on request, a keep by size and a summary: #854.
+A cut is a report: what was dropped and kept, the summary's size, the rows put back. The summary is the model's and is marked as derived; nothing read before the cut is credit after it.
+d · context cut · asked by you
+d   dropped   212 items; the context held 181.4k tokens
+d   kept      the newest items and your 9 earlier prompts, unchanged
+d   summary   3120 characters, written by the model: derived, not evidence
+d   put back  session-start, skill:rust
+d   reads     a read made before the cut is no credit for an edit
+=
+p ❯ █
+=
+o ~/work/harbor · fix/timeout-default · 2 changed
+s gpt-6.3-astra · Using ChatGPT plan · auto · ctx 12%
+t idle · esc esc rewind · ctrl+o output · ctrl+c clear, twice to exit · shift+tab mode
+
+## instructions | Instructions at start | built | AGENTS.md and CLAUDE.md, given to the model as the project's words: #846.
+The files are one host block with a receipt, so you see what the model was given. A file is loaded whole or not at all, and one that was not loaded is named.
+d $ haft
+h ◆ Instructions(2 files) · your notes and the project's, given to the model as conventions
+d   ⎿ ~/workspace/AGENTS.md · yours · 3.4 KiB · sha256 91aa…0f3e
+d   ⎿ AGENTS.md@4f2a91c · the project's · 2.1 KiB · sha256 5be1…c20a
+d   ⎿ not loaded: CLAUDE.md, because AGENTS.md is beside it and differs
+g   ⎿ complete · 2 files · 5.5 KiB
+h ◆ Session(start)
+d   ⎿ run fix-timeout-default · step 2 of 4: fix · gates owed: unit [open]
+g   ⎿ complete · tally:packet · #1
+=
+p ❯ █
+=
+o ~/work/harbor · fix/timeout-default · 2 changed
+s gpt-6.3-astra · Using ChatGPT plan · auto · ctx 3%
+t idle · ctrl+o output · ctrl+c clear, twice to exit · shift+tab mode
+
+## markdown | An answer with markdown, at eighty columns | built | Headings, bold, fences and lists: #910. Code in its own tone, quotes, links, three levels of heading and a table with a grid: #948. | 80
+A first-level heading has a rule under it, a second is bold, a third is bold and dim. Inline code is in the code tone and loses its ticks. A quote stands behind a bar, a link shows its address dim, and a table has a faint grid, numbers at the right and cells that wrap inside their column.
+x {ac:●} {b:Why Auto still asks you ✅}
+x   {f:──────────────────────────}
+
+x   {code:Shift+Tab} switches between {b:Auto} and {b:Confirm}. Neither is {em:unattended}: a call
+x   that leaves the sandbox asks in both.
+
+x   {b:What each mode asks for}
+
+x   {b:Operation}          {f:│} {b:Auto}      {f:│} {b:Confirm}   {f:│} {b:Held approvals}
+x   {f:───────────────────┼───────────┼───────────┼───────────────}
+x   Reading files      {f:│} automatic {f:│} automatic {f:│}              –
+x   Editing files      {f:│} automatic {f:│} asks      {f:│}              2
+x   {code:run}, sandboxed     {f:│} automatic {f:│} asks      {f:│}             14
+x   {code:push}, {code:gh pr create} {f:│} asks      {f:│} asks      {f:│}              0
+
+x   {sub:What the guide says}
+
+x   {f:▎} {dim:An approval is held for one call, for one command line in this session, or}
+x   {f:▎} {dim:not at all. A rule's deny is never a box.}
+
+x   1. Answer the box once with {b:for this session}.
+x   2. Or write a rule, so nobody is asked:
+x      - add {code:origin} to {code:allow} in {code:~/.config/haft/config.toml}
+x      - the fields are in the guide {dim:https://github.com/writfold-dev/haft}
+
+x   {dim:toml}
+x   {f:│} [publish]
+x   {f:│} allow = ["origin"]    # the remotes a push may name
+
+x   {f:──────────────────────────────────────────────────────────────────────────────}
+
+x   - [x] the mode was read from the session, not guessed
+x   - [ ] the rule is not written yet
+
+## markdown60 | The same answer at sixty columns | built | The narrow rule: #948. | 60
+Prose wraps by word under its own start. A table gives each column a share of the width and wraps a cell inside it; when a cell wrapped, a faint rule parts the rows. A code row that does not fit goes on behind `┆`.
+x {ac:●} {b:Why Auto still asks you ✅}
+x   {f:──────────────────────────}
+
+x   {code:Shift+Tab} switches between {b:Auto} and {b:Confirm}. Neither is
+x   {em:unattended}: a call that leaves the sandbox asks in both.
+
+x   {b:What each mode asks for}
+
+x   {b:Operation}         {f:│} {b:Auto}      {f:│} {b:Confirm}   {f:│} {b:Held approvals}
+x   {f:──────────────────┼───────────┼───────────┼───────────────}
+x   Reading files     {f:│} automatic {f:│} automatic {f:│}              –
+x   {f:──────────────────┼───────────┼───────────┼───────────────}
+x   Editing files     {f:│} automatic {f:│} asks      {f:│}              2
+x   {f:──────────────────┼───────────┼───────────┼───────────────}
+x   {code:run}, sandboxed    {f:│} automatic {f:│} asks      {f:│}             14
+x   {f:──────────────────┼───────────┼───────────┼───────────────}
+x   {code:push}, {code:gh pr}       {f:│} asks      {f:│} asks      {f:│}              0
+x   {code:create}            {f:│}           {f:│}           {f:│}
+
+x   {sub:What the guide says}
+
+x   {f:▎} {dim:An approval is held for one call, for one command line}
+x   {f:▎} {dim:in this session, or not at all. A rule's deny is never a}
+x   {f:▎} {dim:box.}
+
+x   1. Answer the box once with {b:for this session}.
+x   2. Or write a rule, so nobody is asked:
+x      - add {code:origin} to {code:allow} in {code:~/.config/haft/config.toml}
+x      - the fields are in the guide
+x        {dim:https://github.com/writfold-dev/haft}
+
+x   {dim:toml}
+x   {f:│} [publish]
+x   {f:│} allow = ["origin"]    # the remotes a push may name
+
+x   {f:──────────────────────────────────────────────────────────}
+
+x   - [x] the mode was read from the session, not guessed
+x   - [ ] the rule is not written yet
+
+## markdownascii | The same answer without colour, in ASCII | built | With no attribute to write, the marks stay as the model wrote them: #948. | 80
+`NO_COLOR` or a dumb terminal writes no escape sequence, so no tone, bold or slant can be drawn: `#`, `**`, `*` and the backticks are kept. The layout is the same: the grid is `|` and `+`, the quote stands behind `>`.
+d * # Why Auto still asks you ✅
+d   ----------------------------
+
+d   `Shift+Tab` switches between **Auto** and **Confirm**. Neither is
+d   *unattended*: a call that leaves the sandbox asks in both.
+
+d   ## What each mode asks for
+
+d   Operation              | Auto      | Confirm   | Held approvals
+d   -----------------------+-----------+-----------+---------------
+d   Reading files          | automatic | automatic |              -
+d   Editing files          | automatic | asks      |              2
+d   `run`, sandboxed       | automatic | asks      |             14
+d   `push`, `gh pr create` | asks      | asks      |              0
+
+d   ### What the guide says
+
+d   > An approval is held for one call, for one command line in this session, or
+d   > not at all. A rule's deny is never a box.
+
+d   1. Answer the box once with **for this session**.
+d   2. Or write a rule, so nobody is asked:
+d      - add `origin` to `allow` in `~/.config/haft/config.toml`
+d      - the fields are in the guide https://github.com/writfold-dev/haft
+
+d   toml
+d   | [publish]
+d   | allow = ["origin"]    # the remotes a push may name
+
+d   ------------------------------------------------------------------------------
+
+d   - [x] the mode was read from the session, not guessed
+d   - [ ] the rule is not written yet
+
+## markdownstream | An answer that is still arriving | built | Three moments of one answer. A construct is laid out when its end has arrived; until then it is shown as written: #910, #948. | 80
+Only the open block is painted again, and a row that was laid out does not change when more text arrives after it. A quote and a fence are laid out row by row: neither needs an end. A table waits for its last row, because its widths depend on every row.
+~ an open mark is shown as written until it closes: the tick, then the code tone
+x {ac:●} {b:Why Auto still asks you ✅}
+x   {f:──────────────────────────}
+
+x   {code:Shift+Tab} switches between {b:Auto} and **Conf
+~ a quote and an open fence: each row is laid out as it arrives
+x   {f:▎} {dim:An approval is held for one call, for one command line in this session,}
+
+x   {dim:toml}
+x   {f:│} [publish]
+~ a table is shown as written until it ends, then laid out once
+p   | Operation | Auto | Confirm | Held approvals |
+p   |---|---|---|---:|
+p   | Reading files | automatic | automatic | – |
+p   | Editing fi
+=
+p ❯ █
+=
+o ~/work/ledgerlite · fix/sign · clean
+s gpt-6.3-astra · Using ChatGPT plan · auto · ctx 3%
+t writing · esc interrupt · ctrl+o output

@@ -1,0 +1,527 @@
+# Declarative typed-morphism tool & operator graph for the Haft Completeness Basis (B_haft).
+# Embedded via include_str! in pure tests/basis.rs (effects = [], #![forbid(unsafe_code)]).
+# Every carrier is strictly typed (forbidding "", "None", "Any", "SchemaJSON").
+
+# ============================================================================
+# 1. Owned Tier-1 Harness Instrument Families (haft)
+# ============================================================================
+
+[[tool]]
+id = "haft_turn"
+tier = "tier1"
+position = "below"
+status = "planned_m3"
+plane = "HM"
+summary = "Interactive pure-Mealy turn loop with Construct-Close streaming, frame-stamped consent, gutter-free copy, and mid-turn steer/cancel"
+
+[[tool]]
+id = "haft_composer"
+tier = "tier1"
+position = "below"
+status = "planned_m4"
+plane = "H"
+summary = "Multimodal prompt composer with folded PasteChip table, @path:L1-L2 picker, and PNG/JPEG/WebP image attachment"
+
+[[tool]]
+id = "haft_model"
+tier = "tier1"
+position = "below"
+status = "planned_m3"
+plane = "HM"
+summary = "Live 4-wire provider & effort switcher (OpenAI Responses/Astra, Anthropic Messages, Gemini, OpenAI Chat) stripping foreign ProviderSig bytes"
+
+[[tool]]
+id = "haft_dag"
+tier = "tier1"
+position = "below"
+status = "planned_m3"
+plane = "HM"
+summary = "Append-only Transcript DAG branch/rewind/resume navigator (/tree) and lossless compaction Cut(kappa) projector"
+
+[[tool]]
+id = "haft_fleet"
+tier = "tier1"
+position = "below"
+status = "planned_m3"
+plane = "HM"
+summary = "Scoped parallel subagent tree coordinator with attenuated fuel budgets, FIFO mailboxes, monotonic fleet strip, and AgentInspector"
+
+[[tool]]
+id = "haft_handoff"
+tier = "tier1"
+position = "below"
+status = "planned_m5"
+plane = "HM"
+summary = "Zero-retyping /dev/tty LendTty and structured collet.loc.v1 / UnifiedPatch emitters into strop, seam, and tally seal"
+
+[[tool]]
+id = "haft_jsonl"
+tier = "tier1"
+position = "below"
+status = "planned_m5"
+plane = "M"
+summary = "Schema-locked #[tauten::persisted] Stream<Rec<s>> headless batch and inspection streams (run, sessions, show, usage)"
+
+# ============================================================================
+# 2. Borrowed Workshop Peers (Permanently Outside Haft's Codebase)
+# ============================================================================
+
+[[tool]]
+id = "tally"
+tier = "borrowed"
+position = "above"
+status = "shipped"
+plane = "M"
+summary = "Model-free Git-native epistemic ledger, bwrap containment sandbox (tally box), < 15 ms hook guard, packet projector, and commit sealer"
+
+[[tool]]
+id = "seam"
+tier = "borrowed"
+position = "below"
+status = "shipped"
+plane = "HM"
+summary = "Collet unified diff & location lens with hunk staging and NUL-delimited editor locator"
+
+[[tool]]
+id = "stride"
+tier = "borrowed"
+position = "below"
+status = "shipped"
+plane = "HM"
+summary = "Collet order-preserving streaming JSONL fuzzy picker (zero jq unwrapping)"
+
+[[tool]]
+id = "reel"
+tier = "borrowed"
+position = "above"
+status = "shipped"
+plane = "HM"
+summary = "Collet PTY output recall ring emitting exact prior command output blocks"
+
+[[tool]]
+id = "gauge"
+tier = "borrowed"
+position = "below"
+status = "shipped"
+plane = "HM"
+summary = "Collet live cgroup, port, and process-tree telemetry inspector"
+
+[[tool]]
+id = "strop"
+tier = "borrowed"
+position = "below"
+status = "shipped"
+plane = "H"
+summary = "Modal terminal text editor opening exact (path, line, col) locations cleanly on /dev/tty"
+
+[[tool]]
+id = "kerf"
+tier = "borrowed"
+position = "inside"
+status = "shipped"
+plane = "M"
+summary = "Concrete-syntax AST parse, preview, and multi-file splice engine"
+
+[[tool]]
+id = "gripsack"
+tier = "borrowed"
+position = "above"
+status = "shipped"
+plane = "M"
+summary = "Hash-addressed pinned environment runner (grip run)"
+
+[[tool]]
+id = "duckdb"
+tier = "borrowed"
+position = "inside"
+status = "shipped"
+plane = "M"
+summary = "Streaming analytical SQL engine over newline-delimited JSONL"
+
+# ============================================================================
+# 3. Owned Tier-1 Operator Morphisms
+# ============================================================================
+
+[[operator]]
+id = "haft.interactive_turn"
+tool = "haft_turn"
+input = "PromptInput"
+output = "StableViewport"
+status = "planned_m4"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.session_turn"
+tool = "haft_turn"
+input = "PromptInput"
+output = "LiveSession"
+status = "planned_m3"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.stdin_turn"
+tool = "haft_turn"
+input = "OutputBlob"
+output = "LiveSession"
+status = "planned_m5"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.packet_turn"
+tool = "haft_turn"
+input = "TallyPacket"
+output = "LiveSession"
+status = "planned_m5"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.env_turn"
+tool = "haft_turn"
+input = "HermeticExec"
+output = "LiveSession"
+status = "planned_m3"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.consent_turn"
+tool = "haft_turn"
+input = "ToolIntent"
+output = "JudgedExecution"
+status = "planned_m4"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.pre_tool_intent"
+tool = "haft_turn"
+input = "PromptInput"
+output = "ToolIntent"
+status = "planned_m3"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.copy_selection"
+tool = "haft_turn"
+input = "LiveSession"
+output = "CleanSourceText"
+status = "planned_m4"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.steer_or_cancel"
+tool = "haft_turn"
+input = "LiveSession"
+output = "SteeredOrAbortedSession"
+status = "planned_m3"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.fold_paste"
+tool = "haft_composer"
+input = "ClipboardBlob"
+output = "PromptInput"
+status = "planned_m4"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.attach_media"
+tool = "haft_composer"
+input = "MediaSource"
+output = "PromptInput"
+status = "planned_m4"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.switch_model"
+tool = "haft_model"
+input = "ModelSwitchReq"
+output = "SwitchedProviderSession"
+status = "planned_m3"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.branch_tree"
+tool = "haft_dag"
+input = "BranchCursor"
+output = "BranchedSession"
+status = "planned_m3"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.resume_selected"
+tool = "haft_dag"
+input = "SelectedRec<SessionMeta>"
+output = "LiveSession"
+status = "planned_m5"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.compact_cut"
+tool = "haft_dag"
+input = "TallyPacket"
+output = "CompactedSession"
+status = "planned_m4"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.delegate_fleet"
+tool = "haft_fleet"
+input = "FleetBrief"
+output = "MonitoredFleetSession"
+status = "planned_m3"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.emit_loc"
+tool = "haft_handoff"
+input = "LiveSession"
+output = "ColletLoc"
+status = "planned_m5"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.emit_diff"
+tool = "haft_handoff"
+input = "LiveSession"
+output = "UnifiedPatch"
+status = "planned_m5"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.patch_in_turn"
+tool = "haft_handoff"
+input = "UnifiedPatch"
+output = "CandidateDiff"
+status = "planned_m5"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.contained_diff"
+tool = "haft_handoff"
+input = "ContainedSession"
+output = "CandidateWorktree"
+status = "planned_m5"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.run_jsonl"
+tool = "haft_jsonl"
+input = "BatchPrompt"
+output = "StreamRec<TurnEvent>"
+status = "planned_m5"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.sessions_jsonl"
+tool = "haft_jsonl"
+input = "SessionQuery"
+output = "StreamRec<SessionMeta>"
+status = "planned_m5"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.show_jsonl"
+tool = "haft_jsonl"
+input = "SessionRef"
+output = "StreamRec<TranscriptBlock>"
+status = "planned_m5"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "haft.usage_jsonl"
+tool = "haft_jsonl"
+input = "UsageQuery"
+output = "StreamRec<UsageLedger>"
+status = "planned_m5"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+# ============================================================================
+# 4. Borrowed Workshop Peer Morphisms
+# ============================================================================
+
+[[operator]]
+id = "reel.last_block"
+tool = "reel"
+input = "PtySession"
+output = "OutputBlob"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "stride.pick_session"
+tool = "stride"
+input = "StreamRec<SessionMeta>"
+output = "SelectedRec<SessionMeta>"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "tally.packet"
+tool = "tally"
+input = "WorktreeRef"
+output = "TallyPacket"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "tally.box_wrap"
+tool = "tally"
+input = "LiveSession"
+output = "ContainedSession"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "tally.hook_guard"
+tool = "tally"
+input = "ToolIntent"
+output = "HookVerdict"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "tally.seal"
+tool = "tally"
+input = "CandidateWorktree"
+output = "SealedCommit"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "strop.open_loc"
+tool = "strop"
+input = "ColletLoc"
+output = "EditorSession"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "strop.open_nul_loc"
+tool = "strop"
+input = "NulLoc"
+output = "EditorSession"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "seam.locate_nul"
+tool = "seam"
+input = "UnifiedPatch"
+output = "NulLoc"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "seam.review_patch"
+tool = "seam"
+input = "CandidateDiff"
+output = "ReviewedHunks"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "kerf.splice_ast"
+tool = "kerf"
+input = "SpliceSpec"
+output = "UnifiedPatch"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "grip.run_env"
+tool = "gripsack"
+input = "EnvCmd"
+output = "HermeticExec"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "duckdb.sql_usage"
+tool = "duckdb"
+input = "StreamRec<UsageLedger>"
+output = "AnalyticsTable"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false
+
+[[operator]]
+id = "gauge.tree_jsonl"
+tool = "gauge"
+input = "ProcQuery"
+output = "StreamRec<Proc>"
+status = "shipped"
+scrapes_structured_prose = false
+requires_retype = false
+violates_c4 = false

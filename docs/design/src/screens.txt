@@ -1,0 +1,478 @@
+## launch | Launch | partial | The screen is built under a script. An interactive session with a model: #453, #454.
+Core answers at session start, before any prompt. What it injects is a host block (◆) with a receipt, so you see what the model was given.
+d $ haft
+h ◆ Session(start)
+d   ⎿ … 37 earlier lines
+d   ⎿ run fix-timeout-default · step 2 of 4: fix · gates owed: unit [open]
+d   ⎿ decision D-014: timeouts default to 5 ms; an explicit TIMEOUT_MS wins
+g   ⎿ complete · tally:packet · #1
+h ◆ Instructions(AGENTS.md)
+d   ⎿ Rust guidelines for harbor: no unwrap in src/, errors carry context, tests beside the code
+g   ⎿ complete · AGENTS.md · sha256 5be1…c20a · #2
+=
+p ❯ █
+=
+o ~/work/harbor · fix/timeout-default · 2 changed{>}session 7f3a9c
+s fable-5.2 · ctx 4%
+t idle · ctrl+o output · ctrl+c clear, again to exit
+
+## opening | A session opens | partial | The rows are built (#913). | shot
+The first rows of a new session: its name and version, the model, how you are signed in, the folder and the branch, and two hints. A resumed session names itself here, and `/new` names the one it left. `[screen] tips = false` leaves the hints out.
+h ◆ Haft 1.0.0
+d   ⎿ gpt-6.3-astra · Using ChatGPT plan · ~/work/ledgerlite · fix/sign
+d   ⎿ /help for commands · shift+tab asks before each change
+=
+p ❯ █
+=
+o ~/work/ledgerlite · fix/sign · clean{>}s-7f3a9c
+s gpt-6.3-astra · auto
+t idle · ctrl+o output · ctrl+c clear, twice to exit
+
+## stream | Streaming | partial | The screen is built. Live keys only: #560.
+A session has the whole screen (the frames show its rows without the empty ones). Finished blocks never change. Only the open block, the prompt and the status box are repainted. A running call shows its last four rows. The working line over the prompt says how long the turn has taken.
+c ❯ Restore the 5 ms default and run the timeout tests.
+p ● The default lives in the config loader. I'll run the tests that pin it first.
+w ● Run(cargo test -p harbor timeout)
+d   ⎿ … 9 earlier lines
+d   ⎿ test config::tests::explicit_override_wins ... ok
+d   ⎿ test config::tests::default_is_5ms ... FAILED
+d   ⎿ assertion `left == right` failed: left: 50ms, right: 5ms
+d   ⎿ test result: FAILED. 1 passed; 1 failed; 142 filtered out
+=
+p ❯ █
+=
+o ~/work/harbor · fix/timeout-default · 2 changed{>}session 7f3a9c
+s fable-5.2 · ctx 7%
+t Run(cargo test -p harbor timeout) · esc interrupt · ctrl+o output
+
+## result | Results | partial | Trailers are built. The receipt line: #559.
+A result ends in one receipt line: what happened (an exit, an edit), or for a read or a search its coverage: complete, partial or unknown. The line is computed from the trailer the model got; Ctrl+O shows the trailer itself.
+c ● Run(cargo test -p harbor timeout)
+d   ⎿ … 12 earlier lines
+r   ⎿ exit 101 · 3.4 s · contained: writes target/ only, no network · changed: 212 files under target/
+g   ⎿ complete · run:cargo@4f2a91c+worktree · #3
+c ● Read(src/config.rs)
+q   ⎿ partial · L90–L95 · 178 lines left · #4
+p ● Line 92 falls back to 50.
+c ● Exec(tally find timeout --jsonl)
+d   ⎿ D-014   decision  timeouts default to 5 ms; an explicit TIMEOUT_MS wins
+d   ⎿ N-031   note      the loader rewrite (a41c9e2) changed the fallback to 50
+g   ⎿ exit 0 · 11 ms · #5
+
+## edit | An edit | partial | Edit and its fills are built. The not-applied row is not in the demo yet. | shot
+One exact replacement, shown as whole red and green rows with the line number.
+c ● Edit(src/config.rs)
+-       92 - .unwrap_or(50);
++       92 + .unwrap_or(5);
+g   ⎿ complete · L92 · ledger:edit:src/config.rs
+
+## heads | A long command | partial | Built (#1310). | shot
+A command of many lines is its first line and a count, whether it runs, returned, was refused or is a child's. Ctrl+O shows it whole.
+c ● Run(cd site && python3 - <<'PY')
+d   … 39 more lines · Ctrl+O
+d   ⎿ built
+g   ⎿ exit 0 · changed 6 files · #31
+r ● Run(cd site && python3 - <<'PY')
+d   … 39 more lines · Ctrl+O
+r   ⎿ ✗ refused at pre-tool
+d     the sentence of the rule that refused
+y     next: the one step that meets it
+w tester │ ● Run(for crate in crates/*; do)
+d tester │   … 3 more lines · Ctrl+O
+
+## headpager | A long command in the pager | partial | Built (#1310). |
+The pager holds every line of the command. A row that only goes on from the one above has ┆.
+c ● Run(cd site && python3 - <<'PY'
+d   from pathlib import Path
+d   PAGE = Path('index.html').read_text().replace('{{version}}', open('VERSION').read().strip
+d ┆ ())
+d   print(len(PAGE))
+d   PY)
+d   ⎿ built
+g   ⎿ exit 0 · changed 6 files · #31
+d output · rows 1–8 of 8 · ↑↓ j k · PgUp PgDn · g G · esc, q or ctrl+o closes
+
+## refusal | A refusal | partial | The screen is built. Asking you after two refusals: #551. | shot
+The call never ran. Under its head: the site and rule, what is owed, the rule's file, and one next: line. A pass prints nothing.
+r ● Edit(src/config.rs)
+r   ⎿ ✗ refused at pre-tool by rule guidelines-first
+p     owes  a whole read of docs/rust.md since the last cut
+d     rule  .tally/hooks/guidelines-first.toml
+y     next: read docs/rust.md
+c ● Read(docs/rust.md)
+g   ⎿ complete · L1-L41 · ledger:read:docs/rust.md
+c ● Edit(src/config.rs)
+-       92 - .unwrap_or(50);
++       92 + .unwrap_or(5);
+g   ⎿ complete · L92 · ledger:edit:src/config.rs
+
+## deny | A rule's deny | partial | The rule's deny is built. The look: #558.
+A rule's own deny gets the same answer every time. It never becomes a question, and no approval changes it.
+r ● Edit(vendor/toml/src/de.rs)
+r   ⎿ ✗ refused at pre-tool by rule vendored-is-frozen
+p     vendor/ is never edited by hand
+d     rule  .tally/hooks/vendored-is-frozen.toml
+y     next: none for an agent: this rule denies the call; choose another call
+p ● I'll try the edit once more.
+r ● Edit(vendor/toml/src/de.rs)
+r   ⎿ ✗ refused at pre-tool by rule vendored-is-frozen · 2nd time, the same call
+p     vendor/ is never edited by hand
+d     rule  .tally/hooks/vendored-is-frozen.toml
+y     next: none for an agent: this rule denies the call; choose another call
+
+## ask | The agent asks | partial | The ask tool and its box are built. | shot
+A question is a call to the ask tool. The box takes the prompt's place; your draft comes back after. The answer is the call's result, recorded as yours.
+p ● unit is satisfied on this change.
+w ● Ask(Which default should the loader fall back to?)
+b ╭ main asks · 1 of 1
+b │ Which default should the loader fall back to?
+b │ ❯ 1. 5 ms everywhere · what D-014 says; tests/slow.rs gets an explicit TIMEOUT_MS
+b │   2. 5 ms, and 50 ms in tests · keeps the fixture as it is; adds a second constant
+b │   3. Leave 50 ms · and record a decision that replaces D-014
+b │   4. type an answer
+b ╰
+o {>}demo
+s scripted mock model · auto · 2 agents
+t waiting for the operator · ↑↓ move · enter confirm · 1-4 choose · esc dismiss
+x   {ok:●} {b:main}          {am:waiting for the operator}{>}       {dim:14s}{f: · }{dim:4.1k tokens}
+x     {ok:✓} {dim:reviewer}    {dim:done}{>}{dim:1/20}{f: · }{dim: 9s}{f: · }{dim:1.2k tokens}
+
+## network | Permission: the network | partial | Open work: #547, #551. | shot
+The first rung adds the network and nothing else.
+b ╭ agent-3 asks · 1 of 1
+b │ run: this needs the network. Allow it?
+b │ $ curl -fsSLO https://example.org/schema.json
+b │ why         "the schema is only published online" (the agent's words)
+b │ asks for    the network
+b │ adds        network access, with the rest of the sandbox kept
+b │ without it  no network
+b │   1. Yes, this call, once
+b │ ❯ 2. No
+b │   3. No, and say what to do instead
+b ╰
+o {>}16 agents streaming, one tool flooding
+s load test · auto · 16 agents
+t streaming · ↑↓ move · enter confirm · 1-3 choose · y yes · n no · esc no
+
+## folder | Permission: a folder | partial | Open work: #547, #551. | shot
+Folders outside the work tree, to read or write. The box starts on No.
+b ╭ agent-1 asks · 1 of 3
+b │ run: this reaches folders beyond the work tree. Allow it?
+b │ $ cargo doc --no-deps
+b │ why         "the docs are built outside the tree" (the agent's words)
+b │ asks for    folders
+b │ reads       /usr/share/doc
+b │ writes      ~/out
+b │ adds        the folders named, bound at their own path
+b │ without it  the work tree only
+b │   1. Yes, this call, once
+b │ ❯ 2. No
+b │   3. No, and say what to do instead
+b ╰
+o {>}16 agents streaming, one tool flooding
+s load test · auto · 16 agents
+t streaming · ↑↓ move · enter confirm · 1-3 choose · y yes · n no · esc no
+
+## outside | Permission: outside the sandbox | partial | Open work: #546, #547, #551. | shot
+The last rung shows the exact command and starts on No. Auto never answers it.
+r ● Run(gh pr create --fill --base main)
+r   ⎿ ✗ refused at pre-tool
+p     running outside the sandbox needs the operator's approval
+y     next: change the call, or check the rule above
+p
+b ╭ main asks · 1 of 1
+b │ run: this runs outside the sandbox. Allow it?
+b │ $ gh pr create --fill --base main
+b │ why         "gh needs its login and the network" (the agent's words)
+b │ asks for    no sandbox
+b │ adds        everything you can do: your files, your network, your credentials
+b │ without it  a read-only system, a hidden home folder, no network, the work tree writable only
+b │             by a write call
+b │   1. Yes, this call, once
+b │   2. Yes, for this session: starts with `gh pr`
+b │ ❯ 3. No
+b │   4. No, and say what to do instead
+b ╰
+o {>}demo
+s scripted mock model · auto · 2 agents
+t waiting for the operator · ↑↓ move · enter confirm · 1-4 choose · y yes · n no · esc no
+x   {ok:●} {b:main}          {am:waiting for the operator}{>}       {dim:14s}{f: · }{dim:4.1k tokens}
+x     {ok:✓} {dim:reviewer}    {dim:done}{>}{dim:1/20}{f: · }{dim: 9s}{f: · }{dim:1.2k tokens}
+
+## request | The whole request | partial | The box: #551. | shot
+Ctrl+O while a request waits shows it whole. Nothing there answers it.
+p agent-1 asks
+p
+p run (the exact bytes)
+d   cargo doc --no-deps
+p
+p why (the agent's words)
+d   the docs are built outside the tree
+p
+p asks for
+d   folders
+p
+p reads
+d   /usr/share/doc
+p
+p writes
+d   ~/out
+p
+p adds
+d   the folders named, bound at their own path
+p
+p without it
+d   the work tree only
+p
+p digest (what an answer names)
+d   sha256:d1d76508656815faad8d2b6fbbf8552fd966b6c83c10f1f4527afdfc2f1e3912
+d output · rows 1–25 of 25 · ↑↓ j k · PgUp PgDn · g G · esc, q or ctrl+o closes
+
+## answers | After your answer | planned | Open work: #546, #547.
+The box closes and the call is one block. Its receipt says how it was approved. A run outside the sandbox is never complete: what it changed elsewhere was not observed.
+c ● Run(cargo fetch --locked) · network, write ~/.cargo/registry
+d   ⎿ exit 0 · 1.8 s · contained, with the network · changed: 3 files under ~/.cargo/registry
+g   ⎿ complete · run:cargo@5c3e7b1 · approved for this session by you (#23) · #24
+c ● Run(gh pr create --fill --base main) · outside
+d   ⎿ Creating pull request for fix/timeout-default into main: #212
+d   ⎿ exit 0 · 2.1 s · outside the sandbox · changed in the work tree: nothing; elsewhere: not observed
+d   ⎿ exit 0 · changes not observed · approved once by you (#27) · #28
+r ● Run(docker compose logs api | tail -n 40) · outside
+r   ⎿ ✗ refused by the operator
+p     the operator wrote: read logs/api.log instead
+y     next: none for this call; choose another call
+
+## rewind | Rewind | partial | The screen is built. | shot
+Esc twice lists your prompts. Enter rewinds to before one.
+c ❯ Restore the 5 ms default in src/config.rs
+p ● Café is open.
+c ❯ Does an explicit override still win?
+p ● Café is open.
+c ❯ Add a test for the override
+p ● Café is open.
+=
+p ❯
+=
+d   rewind to before a prompt · enter edits it · esc closes
+p     1  Restore the 5 ms default in src/config.rs
+p     2  Does an explicit override still win?
+p     3  Add a test for the override
+o {>}s-shot
+s gpt-6.3-astra · auto
+t done · esc esc rewind · ctrl+o output · ctrl+c clear, twice to exit · shift+tab mode
+
+## recall | Prompt history | partial | The screen is built. | shot
+Up recalls earlier prompts, across sessions.
+c ❯ Restore the 5 ms default in src/config.rs
+p ● Café is open.
+c ❯ Does an explicit override still win?
+p ● Café is open.
+c ❯ Add a test for the override
+p ● Café is open.
+=
+p ❯ Does an explicit override still win?
+=
+o {>}s-shot
+s gpt-6.3-astra · auto
+t done · esc esc rewind · ctrl+o output · ctrl+c clear, twice to exit · shift+tab mode
+
+## agents | Subagents | partial | Rows are built. Spawn with grants and request counts: #478. | shot
+A child is another turn in the same engine, one row under the status line. The prompt says who it is addressed to.
+w ● Spawn(reviewer)
+=
+p ❯ To main │
+=
+o {>}demo
+s scripted mock model · auto · 2 agents
+t waiting on reviewer · ↓ agents · esc interrupt · ctrl+o output · ctrl+c clear, twice to exit
+x   {ok:●} {b:main}          {dim:waiting on reviewer}{>}       {dim:14s}{f: · }{dim:4.1k tokens}
+x     {f:○} {am:reviewer}    {dim:thinking}{>}{dim:1/20}{f: · }{dim: 9s}{f: · }{dim:1.2k tokens}
+
+## picker | The agent list | partial | Keys, the addressed prompt, m, x then y, and click are built. | shot
+↓ from the draft's last row, or a click, moves the keys to the list. The draft stays.
+w ● Spawn(reviewer)
+=
+p ❯ To main │
+=
+o {>}demo
+s scripted mock model · auto · 2 agents
+t waiting on reviewer · ↑↓ move · enter open · m mail · x stop · esc back
+x   {ok:●} {b:main}          {dim:waiting on reviewer}{>}       {dim:14s}{f: · }{dim:4.1k tokens}
+x {focus}{ac:❯}   {f:○} {am:reviewer}    {dim:Read(src/config.rs)}{>}{dim:1/20}{f: · }{dim: 9s}{f: · }{dim:1.2k tokens}
+
+## opened | An agent, opened | partial | The filtered view with the chrome fixed is built. Grants in the breadcrumb: #478. | shot
+Enter swaps only the transcript. The prompt, status box and rows stay put, and the draft is still to main.
+d main › reviewer · Read(src/config.rs)
+c ❯ Review the change to src/config.rs. Does an explicit override still win?
+p ● Reading the changed lines.
+w ● Read(src/config.rs)
+=
+p ❯ To main │
+=
+o {>}demo
+s scripted mock model · auto · 2 agents
+t reviewer · rows 1–3 of 3, following · ↑↓ scroll · tab next agent · m mail · x stop · esc back
+x   {ok:●} {b:main}          {dim:waiting on reviewer}{>}       {dim:14s}{f: · }{dim:4.1k tokens}
+x {focus}{ac:❯}   {f:○} {am:reviewer}    {dim:Read(src/config.rs)}{>}{dim:1/20}{f: · }{dim: 9s}{f: · }{dim:1.2k tokens}
+
+## limit | A limit nearly used | built | The status box's field: #885.
+A window the newest response puts at 90% or more stands in yellow on the status box's second line, until a later response states less or the window resets.
+p ❯ █
+=
+o ~/work/harbor · fix/timeout-default · 2 changed{>}session 7f3a9c
+s gpt-6.3-astra · auto · ctx 7% · 5 h 92%
+t idle · ctrl+o output · ctrl+c clear, twice to exit
+
+## mail | Mail | partial | The mail prompt, host block and row flag are built. | shot
+m readdresses the prompt for a child: Enter sends, alt+enter adds a line, Esc brings the draft back. Mail rides the recipient's next request, so a host block and a row flag show where it waits.
+d main › reviewer · Read(src/config.rs)
+c ❯ Review the change to src/config.rs. Does an explicit override still win?
+p ● Reading the changed lines.
+c ● Read(src/config.rs)
+q   ⎿ partial · L90-L95 · 178 lines left · ledger:read:src/config.rs
+h ◆ Mail(operator → reviewer) · queued: delivered with reviewer's next request
+d   ⎿ and keep the fixture off
+=
+p ❯ To main │
+=
+o {>}demo
+s scripted mock model · auto · 2 agents
+t reviewer · rows 1–6 of 6, following · ↑↓ scroll · tab next agent · m mail · x stop · esc back
+x   {ok:●} {b:main}          {dim:waiting on reviewer}{>}       {dim:14s}{f: · }{dim:4.1k tokens}
+x {focus}{ac:❯}   {f:○} {am:reviewer}    {ac:✉ 1}{f: · }{dim:Read(src/config.rs)}{>}{dim:1/20}{f: · }{dim: 9s}{f: · }{dim:1.2k tokens}
+
+## child | A child asks | planned | Open work: #552, #551.
+A child's question goes to you, not to its waiting parent. The box names the agent. One box at a time, in the order raised; the rows say who waits.
+w ● Spawn(reviewer)
+w ● Spawn(tester)
+w ● Spawn(docs)
+b ╭ ? main/tester asks{>}1 of 2
+b │ The slow fixture needs 20 ms. What should the new test pin?
+b │
+b │ ❯ 1. 5 ms, fixture off     one test, fast
+b │   2. Both                  two tests; the second takes 20 ms
+b │   3. Something else:       type an answer
+b ╰ ↑↓ move · 1–3 pick · enter confirm · esc dismiss · then: main/docs asks for the network
+
+o ~/work/harbor · fix/timeout-default · 2 changed{>}session 7f3a9c
+s fable-5.2 · ctx 19% · 4 agents
+t waiting for the operator · esc dismiss · ctrl+o output
+x   {ok:●} {b:main}          {dim:waiting on 3 agents}{>}       {dim:2m 07s}{f: · }{dim:41.2k tokens}
+x     {f:○} {am:reviewer}    {dim:Read(src/config.rs)}{>}{dim:4/20}{f: · }{dim:1m 31s}{f: · }{dim:12.0k tokens}
+x     {f:○} {am:tester}      {am:waiting for the operator}{>}{dim:3/20}{f: · }{dim:1m 12s}{f: · }{dim: 9.9k tokens}
+x     {f:○} {am:docs}        {am:asked · 2nd in line}{>}{dim:2/20}{f: · }{dim:   48s}{f: · }{dim: 4.1k tokens}
+
+## stop | Stopping a child | partial | x then y is built. Ending the child's process: #529. | shot
+x names the child and what it is running. Only y stops it. The target is the agent, not the row.
+w ● Spawn(reviewer)
+=
+p ❯ To main │
+=
+o {>}demo
+s scripted mock model · auto · 2 agents
+t stop reviewer? Read(src/config.rs) is running · y stop · any other key keeps it
+x   {ok:●} {b:main}          {dim:waiting on reviewer}{>}       {dim:14s}{f: · }{dim:4.1k tokens}
+x {focus}{ac:❯}   {f:○} {am:reviewer}    {dim:Read(src/config.rs)}{>}{dim:1/20}{f: · }{dim: 9s}{f: · }{dim:1.2k tokens}
+
+## stopped | A stop's receipt | partial | The stopped row is built. The receipt line and the uncertain-call count: #529, #527. | shot
+y stops the reviewer: its row turns to a cross and says interrupted, and its transcript ends where it was.
+d main › reviewer · interrupted
+c ❯ Review the change to src/config.rs. Does an explicit override still win?
+p ● Reading the changed lines.
+w ● Read(src/config.rs)
+=
+p ❯ To main │
+=
+o {>}demo
+s scripted mock model · auto · 2 agents
+t reviewer · rows 1–3 of 3, following · ↑↓ scroll · tab next agent · m mail · x stop · esc back
+x   {ok:●} {b:main}          {dim:waiting on reviewer}{>}       {dim:14s}{f: · }{dim:4.1k tokens}
+x {focus}{ac:❯}   {err:✗} {dim:reviewer}    {dim:stopped by you}{>}{dim:1/20}{f: · }{dim: 9s}{f: · }{dim:1.2k tokens}
+
+## pager | The pager | partial | The screen is built. | shot
+Ctrl+O opens the whole transcript on the alternate screen: nothing folded, each trailer as the model got it under its receipt line.
+c ❯ Restore the 5 ms default and have a reviewer check it.
+p ● The default lives in the config loader. Reading it first.
+c ● Read(src/config.rs)
+q   ⎿ partial · L90-L95 · 178 lines left · ledger:read:src/config.rs
+d     # coverage=partial left=178 source=src/config.rs@4f2a91c#L90-L95 record=ledger:read:src/config.rs
+p ● Line 92 falls back to 50. Changing it to 5.
+r ● Edit(src/config.rs)
+r   ⎿ ✗ refused at pre-tool by rule guidelines-first
+p     owes  a whole read of docs/rust.md since the last cut
+d     rule  .tally/hooks/guidelines-first.toml
+y     next: read docs/rust.md
+c ● Read(docs/rust.md)
+g   ⎿ complete · L1-L41 · ledger:read:docs/rust.md
+d     # coverage=complete source=docs/rust.md@4f2a91c#L1-L41 record=ledger:read:docs/rust.md
+c ● Edit(src/config.rs)
+-       92 - .unwrap_or(50);
++       92 + .unwrap_or(5);
+g   ⎿ complete · L92 · ledger:edit:src/config.rs
+d     # coverage=complete source=src/config.rs@worktree#L92 record=ledger:edit:src/config.rs
+c ● Spawn(reviewer)
+d output · rows 1–21 of 21 · ↑↓ j k · PgUp PgDn · g G · esc, q or ctrl+o closes
+
+## resume | Resume | partial | The journal is built. The look: #560.
+A call's intent is journaled before it runs. After a crash, an intent with no outcome is uncertain: shown, never run again by the harness, never reported as not run.
+d $ haft resume
+h ◆ Journal(7f3a9c) · reconciled
+d   ⎿ 23 intents, 22 outcomes · the last line was torn by the crash and is dropped
+y   ⎿ #23  Run(cargo publish --dry-run): intent written, no outcome: uncertain
+g   ⎿ complete · journal:7f3a9c · #24
+h ◆ Session(start) · resumed
+d   ⎿ … 40 earlier lines
+g   ⎿ complete · tally:packet · #25
+=
+p ❯ █
+=
+o ~/work/harbor · fix/timeout-default · 2 changed{>}session 7f3a9c
+s fable-5.2 · ctx 6% · 1 uncertain call
+t idle · ctrl+o output · ctrl+c clear, again to exit
+
+## narrow | Sixty columns | partial | Cut, never wrapped: built. What is dropped first: #560. | 60 | shot
+No chrome row wraps: the rules, the status box and the agent rows are cut to the width. A long receipt wraps under its gutter.
+r ● Edit(src/config.rs)
+r   ⎿ ✗ refused at pre-tool by rule guidelines-first
+p     owes  a whole read of docs/rust.md since the last cut
+d     rule  .tally/hooks/guidelines-first.toml
+y     next: read docs/rust.md
+c ● Read(docs/rust.md)
+g   ⎿ complete · L1-L41 · ledger:read:docs/rust.md
+c ● Edit(src/config.rs)
+-       92 - .unwrap_or(50);
++       92 + .unwrap_or(5);
+g   ⎿ complete · L92 · ledger:edit:src/config.rs
+w ● Spawn(reviewer)
+=
+p ❯ To main │
+=
+o 
+s scripted mock model · auto
+t waiting on reviewer · ↑↓ move · enter open · m mail
+x   {ok:●} {b:main}          {dim:waiting on rev…}{>}       {dim:14s}{f: · }{dim:4.1k tokens}
+x {focus}{ac:❯}   {f:○} {am:reviewer}    {dim:Read(src/conf…}{>}{dim:1/20}{f: · }{dim: 9s}{f: · }{dim:1.2k tokens}
+
+## ascii | No colour, ASCII | partial | The glyph map and NO_COLOR are built. | shot
+Without the glyphs, the same rows in ASCII. Colour never speaks alone: a refusal has its x, a diff its signs, the focus its >.
+d * Line 92 falls back to 50. Changing it to 5.
+d * Edit(src/config.rs)
+d   | x refused at pre-tool by rule guidelines-first
+d     owes  a whole read of docs/rust.md since the last cut
+d     rule  .tally/hooks/guidelines-first.toml
+d     next: read docs/rust.md
+d * Read(docs/rust.md)
+d   | complete - L1-L41 - ledger:read:docs/rust.md
+d * Edit(src/config.rs)
+d       92 - .unwrap_or(50);
+d       92 + .unwrap_or(5);
+d   | complete - L92 - ledger:edit:src/config.rs
+d * Spawn(reviewer)
+d ---------------------------------------------------------------------------------------------------
+d > To main |
+d ---------------------------------------------------------------------------------------------------
+d +-                                                                                             demo
+d |  scripted mock model - auto - 2 agents
+d +- > waiting on reviewer - up/down move - enter open - m mail - x stop - esc back
+d   * main          waiting on reviewer                                                 14s - 4.1k tokens
+d >   o reviewer    Read(src/config.rs)                                          1/20 -  9s - 1.2k tokens

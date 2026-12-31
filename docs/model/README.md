@@ -1,0 +1,11 @@
+# Haft Living Mathematical Model
+
+This directory holds the self-contained, mathematically rigorous living model documentation for **`haft`**, staged 1-to-1 for the [GitHub Wiki](https://github.com/writfold-dev/haft/wiki):
+
+- **[The Model (`the-model.md`)](the-model.md)** — The 4 physical substrates ($\mathcal{L}_{\text{LLM}}, \mathcal{T}_{\text{exec}}, \mathcal{S}_{\text{tx}}, \mathcal{H}_{\text{tty}}$), concrete adversaries (`A1–A8`), host assumptions (`AH1–AH4`), append-only Transcript DAG ($\mathcal{G}$), 5-component factored Mealy state space, meta-axioms (`M1–M3`), domain axioms (`H1–H7`), and why `pi` violates `H1–H7`.
+- **[Verification Boundaries (`verification-boundaries.md`)](verification-boundaries.md)** — The 6-verifier non-overlapping formal verification matrix: Tauten v2.11 zero-ratchet + `tests/tauten-planted/`, Lean 4 Charon/Aeneas + `Tauten.Calibrate`, compiled Lean `layout-calc` native oracle + 50k `proptest` lock, TLA+/TLC (`TurnCancel.tla`, `SubagentTree.tla`, `ScreenStamp.tla`) + failing mutants, surgical `#[cfg(kani)]` + `libFuzzer` + crash fakes, and `FrameAuditor` / `VtLineSim` / `tests/basis.rs`.
+- **[Completeness Basis (`completeness-basis.md`)](completeness-basis.md)** — Stage-counting & closure laws ($k \le 3$, Collet **C1–C5**), the 7 owned Tier-1 instrument families, the `24/24` daily coding-agent workflow catalogue (`T01–T24`), and mechanical Tier-1 deletion irredundancy.
+- **[Visual Laws (`visual-laws.md`)](visual-laws.md)** — Pure `render(&SessionState, &UiState, Size)` projection, `Place = (BlockId, Part, ByteOffset)` resize & `Selection::text` (`cut_joins`) gutter-free copy, Construct-Close Markdown, Obsidian Graphite & Cotton Paper palettes, `.plate` goldens, and the 6 `FrameAuditor` invariants.
+- **[Architecture (`architecture.md`)](architecture.md)** — The strict 6-crate zero-ratchet workspace (`~23,500` prod Rust SLOC), the 5 Ring-0 `#![no_std]` calculi (`~3,400` SLOC), `$XDG_STATE_HOME/haft/` single-stored journal & blob layout, and permanent scope boundaries with `tally`, `collet`, `strop`, `kerf`, and `gripsack`.
+
+Authoritative design contracts live in [`docs/rfcs/`](../rfcs/README.md), and deterministic SVG visual plates live in [`docs/design/`](../design/README.md).

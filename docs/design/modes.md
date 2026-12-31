@@ -1,0 +1,462 @@
+# How much the agent asks
+
+A proposal of 24 December 2026, built in part (the modes, `Shift+Tab`, `/mode` and OPEN): how you see and change how much the agent asks. It extends the [approval box](approval.md), the [status line](statusline.md) and the full screen of [`/usage`](usage.md); none of them is replaced. [One picture](modes/overview.svg) shows every screen at 120 and 80 columns, and the main ones on a light terminal. The behaviour is designed apart from this page.
+
+**The idea.** Fewer questions come from two things. A **work folder** is added with one answer and is then treated as the work tree. A **mode** says what is asked: CONFIRM, AUTO, FLOW, OPEN. The first three are one key apart. OPEN is turned on on purpose, by a start flag or a box, and is then a fourth stop.
+
+**The reasons**
+
+- **The mode stands first on the status line and says what it asks**, where there is room. Today it is one word in the middle of the line.
+- **A fill only where less is asked than by default.** Grey for FLOW, the warning colour for OPEN. Its words stand on the yellow, dark, because yellow words are weak on a light terminal. Without colour a fill becomes brackets.
+- **`/mode` names who decided**: the mode, you, your file or the project's file. So a call that still asks is explained where you can change it.
+- **Boxes keep their shape.** The new ones have the same rows, the same three answers and the same start on No.
+- **The outside box says how to avoid itself.** It can never be answered for the session, so the way out is a work folder or a tool of Writfold.
+
+**On a narrow status line** the words of the mode give way before the weekly share left: at 80 columns CONFIRM and FLOW show their name, and `network on` if it is. The words are then in `/mode` and in the row a switch leaves. `OPEN · no sandbox · nothing is asked` is never shortened; there the context goes first. The whole order is in [language.md](language.md#widths).
+
+**Rules accepted with this page** (24 December 2026, planned as the screens are): the order in [language.md](language.md#widths), and the yellow fill for OPEN alone in [palette.md](palette.md#one-fill-for-the-open-mode).
+
+**Accepted for a later slice**: a question that waits while the work goes on, and the record of what ran unasked. Nothing here undoes a change to a file: rewind takes back the conversation only. Their frames say "not in the behaviour design yet" until that slice is written.
+
+**Names.** The names of the modes stand once, in `MODES` of [`render.py`](render.py). The sources hold a mark for each, so a rename is one change and the columns follow. A longer name that no longer fits a status line stops the renderer, which names the row.
+
+Generated deterministically by [`render.py`](render.py) from [`src/modes.txt`](src/modes.txt); do not edit SVGs by hand.
+
+| Screen | Spec Status |
+|---|---|
+| [The status line in the four modes](#status120) | target (1.0) |
+| [The status line in the four modes](#status80) | target (1.0) |
+| [The modes at sixty columns](#status60) | target (1.0) |
+| [The modes without colour, in ASCII](#ascii60) | target (1.0) |
+| [Shift+Tab](#switch120) | target (1.0) |
+| [Shift+Tab](#switch80) | target (1.0) |
+| [/mode](#mode120) | target (1.0) |
+| [/mode](#mode80) | target (1.0) |
+| [A ceiling refuses a switch](#ceiling120) | target (1.0) |
+| [A ceiling refuses a switch](#ceiling80) | target (1.0) |
+| [Work in this folder](#workfolder120) | target (1.0) |
+| [Work in this folder](#workfolder80) | target (1.0) |
+| [A new worktree](#worktree120) | target (1.0) |
+| [A new worktree](#worktree80) | target (1.0) |
+| [/work](#work120) | target (1.0) |
+| [/work](#work80) | target (1.0) |
+| [Outside, and what would make it unnecessary](#outside120) | target (1.0) |
+| [Outside, and what would make it unnecessary](#outside80) | target (1.0) |
+| [A push](#push120) | target (1.0) |
+| [A push](#push80) | target (1.0) |
+| [The network for this session](#network120) | target (1.0) |
+| [The network for this session](#network80) | target (1.0) |
+| [A host by name](#host120) | target (1.0) |
+| [A host by name](#host80) | target (1.0) |
+| [Several requests, one yes for a kind](#together120) | target (1.0) |
+| [Several requests, one yes for a kind](#together80) | target (1.0) |
+| [The box of OPEN](#openbox120) | target (1.0) |
+| [The box of OPEN](#openbox80) | target (1.0) |
+| [An OPEN session starts](#open120) | target (1.0) |
+| [An OPEN session starts](#open80) | target (1.0) |
+| [An OPEN session, resumed](#resume120) | target (1.0) |
+| [An OPEN session, resumed](#resume80) | target (1.0) |
+| [A question waits, the work goes on](#waiting120) | target (1.0) |
+| [A question waits, the work goes on](#waiting80) | target (1.0) |
+| [What ran unasked: one row](#ran120) | target (1.0) |
+| [What ran unasked: one row](#ran80) | target (1.0) |
+| [What ran unasked: the list](#ranlist120) | target (1.0) |
+| [What ran unasked: the list](#ranlist80) | target (1.0) |
+
+<a id="status120"></a>
+## The status line in the four modes
+
+**Target (1.0).** The order in which the line gives way is in the reasons above. Drawn at 120 columns.
+
+The mode stands first and says what it asks, as long as there is room; on a narrow line its name is enough. FLOW has a grey fill, because it asks less than the default. OPEN has the warning colour as its ground and in the frame of the prompt, and is in capitals. Work folders are counted on the place line.
+
+![The status line in the four modes](modes/status120.svg)
+
+On a light terminal:
+
+![The status line in the four modes, on a light terminal](modes/status120-light.svg)
+
+<a id="status80"></a>
+## The status line in the four modes
+
+**Target (1.0).** The order in which the line gives way is in the reasons above. Drawn at 80 columns.
+
+The mode stands first and says what it asks, as long as there is room; on a narrow line its name is enough. FLOW has a grey fill, because it asks less than the default. OPEN has the warning colour as its ground and in the frame of the prompt, and is in capitals. Work folders are counted on the place line.
+
+![The status line in the four modes](modes/status80.svg)
+
+On a light terminal:
+
+![The status line in the four modes, on a light terminal](modes/status80-light.svg)
+
+<a id="status60"></a>
+## The modes at sixty columns
+
+**Target (1.0).** The order in which the line gives way is that of language.md. Drawn at 60 columns.
+
+The words of the mode go before the share left; its name and `network on` stay. OPEN keeps its words and gives up the context and the model instead.
+
+![The modes at sixty columns](modes/status60.svg)
+
+<a id="ascii60"></a>
+## The modes without colour, in ASCII
+
+**Target (1.0).** Brackets stand where the fill was, as on the tabs of the box. Drawn at 60 columns.
+
+The name carries the mode. OPEN is also in capitals, keeps its words and stands in the frame of the prompt.
+
+![The modes without colour, in ASCII](modes/ascii60.svg)
+
+<a id="switch120"></a>
+## Shift+Tab
+
+**Target (1.0).** One row for a switch, however often you press. Drawn at 120 columns.
+
+The switch leaves one row over the prompt and the new words on the status line. Press again and the same row changes. The draft is kept, and a switch never answers a request that waits.
+
+![Shift+Tab](modes/switch120.svg)
+
+<a id="switch80"></a>
+## Shift+Tab
+
+**Target (1.0).** One row for a switch, however often you press. Drawn at 80 columns.
+
+The switch leaves one row over the prompt and the new words on the status line. Press again and the same row changes. The draft is kept, and a switch never answers a request that waits.
+
+![Shift+Tab](modes/switch80.svg)
+
+<a id="mode120"></a>
+## /mode
+
+**Target (1.0).** A full screen, as `/usage` is. Drawn at 120 columns.
+
+The list has the four modes. The table is about the one the cursor is on: what each kind of call gets now, and who says so, as the decision that judges a call answers it. `↑↓` change only the table; `enter` switches. In OPEN it says who commands run as and what still stops a call. Where the screen is short the modes stand in one row and the table scrolls.
+
+![/mode](modes/mode120.svg)
+
+On a light terminal:
+
+![/mode, on a light terminal](modes/mode120-light.svg)
+
+<a id="mode80"></a>
+## /mode
+
+**Target (1.0).** A full screen, as `/usage` is. Drawn at 80 columns.
+
+The list has the four modes. The table is about the one the cursor is on: what each kind of call gets now, and who says so, as the decision that judges a call answers it. `↑↓` change only the table; `enter` switches. In OPEN it says who commands run as and what still stops a call. Where the screen is short the modes stand in one row and the table scrolls.
+
+![/mode](modes/mode80.svg)
+
+On a light terminal:
+
+![/mode, on a light terminal](modes/mode80-light.svg)
+
+<a id="ceiling120"></a>
+## A ceiling refuses a switch
+
+**Target (1.0).** The project can lower the mode, never raise it. Drawn at 120 columns.
+
+The project can lower the mode, never raise it. A mode above the ceiling says `not here`; with the cursor on it the screen says what is allowed, and `enter` is not offered.
+
+![A ceiling refuses a switch](modes/ceiling120.svg)
+
+<a id="ceiling80"></a>
+## A ceiling refuses a switch
+
+**Target (1.0).** The project can lower the mode, never raise it. Drawn at 80 columns.
+
+The project can lower the mode, never raise it. A mode above the ceiling says `not here`; with the cursor on it the screen says what is allowed, and `enter` is not offered.
+
+![A ceiling refuses a switch](modes/ceiling80.svg)
+
+<a id="workfolder120"></a>
+## Work in this folder
+
+**Target (1.0).** One answer instead of a question for each command. Drawn at 120 columns.
+
+The path is exact, with its link followed. A yes makes the folder part of the work, so later calls there are not asked. It opens on No. Your home folder, the root and a folder that holds a sign-in are never offered.
+
+![Work in this folder](modes/workfolder120.svg)
+
+On a light terminal:
+
+![Work in this folder, on a light terminal](modes/workfolder120-light.svg)
+
+<a id="workfolder80"></a>
+## Work in this folder
+
+**Target (1.0).** One answer instead of a question for each command. Drawn at 80 columns.
+
+The path is exact, with its link followed. A yes makes the folder part of the work, so later calls there are not asked. It opens on No. Your home folder, the root and a folder that holds a sign-in are never offered.
+
+![Work in this folder](modes/workfolder80.svg)
+
+On a light terminal:
+
+![Work in this folder, on a light terminal](modes/workfolder80-light.svg)
+
+<a id="worktree120"></a>
+## A new worktree
+
+**Target (1.0).** Writfold makes it, so no command has to leave the sandbox for it. Drawn at 120 columns.
+
+One box for the branch, the worktree and the work folder.
+
+![A new worktree](modes/worktree120.svg)
+
+<a id="worktree80"></a>
+## A new worktree
+
+**Target (1.0).** Writfold makes it, so no command has to leave the sandbox for it. Drawn at 80 columns.
+
+One box for the branch, the worktree and the work folder.
+
+![A new worktree](modes/worktree80.svg)
+
+<a id="work120"></a>
+## /work
+
+**Target (1.0).** A full screen, as `/usage` is. Drawn at 120 columns.
+
+The work tree is number 1 and cannot be dropped. `d` then `y` drops a folder: its files stay as they are, and the next call there is asked again.
+
+![/work](modes/work120.svg)
+
+<a id="work80"></a>
+## /work
+
+**Target (1.0).** A full screen, as `/usage` is. Drawn at 80 columns.
+
+The work tree is number 1 and cannot be dropped. `d` then `y` drops a folder: its files stay as they are, and the next call there is asked again.
+
+![/work](modes/work80.svg)
+
+<a id="outside120"></a>
+## Outside, and what would make it unnecessary
+
+**Target (1.0).** The box of today with one row more: `instead`. Drawn at 120 columns.
+
+The row says what would make this question unnecessary: a work folder, a tool of Writfold, or both. Where Writfold knows nothing better, the row is left out.
+
+![Outside, and what would make it unnecessary](modes/outside120.svg)
+
+On a light terminal:
+
+![Outside, and what would make it unnecessary, on a light terminal](modes/outside120-light.svg)
+
+<a id="outside80"></a>
+## Outside, and what would make it unnecessary
+
+**Target (1.0).** The box of today with one row more: `instead`. Drawn at 80 columns.
+
+The row says what would make this question unnecessary: a work folder, a tool of Writfold, or both. Where Writfold knows nothing better, the row is left out.
+
+![Outside, and what would make it unnecessary](modes/outside80.svg)
+
+On a light terminal:
+
+![Outside, and what would make it unnecessary, on a light terminal](modes/outside80-light.svg)
+
+<a id="push120"></a>
+## A push
+
+**Target (1.0).** The wider tick is drawn as in the approval box. Drawn at 120 columns.
+
+One answer can cover this branch, to this remote, never forced. For main, a protected branch or a forced push the last two rows are not there: those are asked every time.
+
+![A push](modes/push120.svg)
+
+<a id="push80"></a>
+## A push
+
+**Target (1.0).** The wider tick is drawn as in the approval box. Drawn at 80 columns.
+
+One answer can cover this branch, to this remote, never forced. For main, a protected branch or a forced push the last two rows are not there: those are asked every time.
+
+![A push](modes/push80.svg)
+
+<a id="network120"></a>
+## The network for this session
+
+**Target (1.0).** The first form. In FLOW the network is off until you answer this once. Drawn at 120 columns.
+
+The box says what a yes lets a contained command do, in plain words. The status line then says `network on`, and keeps saying it.
+
+![The network for this session](modes/network120.svg)
+
+On a light terminal:
+
+![The network for this session, on a light terminal](modes/network120-light.svg)
+
+<a id="network80"></a>
+## The network for this session
+
+**Target (1.0).** The first form. In FLOW the network is off until you answer this once. Drawn at 80 columns.
+
+The box says what a yes lets a contained command do, in plain words. The status line then says `network on`, and keeps saying it.
+
+![The network for this session](modes/network80.svg)
+
+On a light terminal:
+
+![The network for this session, on a light terminal](modes/network80-light.svg)
+
+<a id="host120"></a>
+## A host by name
+
+**Target (1.0).** The later form, once the network can be opened by host. Drawn at 120 columns.
+
+The question names the host, and the tick covers that host only, not its neighbours.
+
+![A host by name](modes/host120.svg)
+
+<a id="host80"></a>
+## A host by name
+
+**Target (1.0).** The later form, once the network can be opened by host. Drawn at 80 columns.
+
+The question names the host, and the tick covers that host only, not its neighbours.
+
+![A host by name](modes/host80.svg)
+
+<a id="together120"></a>
+## Several requests, one yes for a kind
+
+**Target (1.0).** The Review tab of today, with a row for each kind that has a session answer. Drawn at 120 columns.
+
+Hosts, folders and work folders can be allowed together, each still listed with its command. Enter only marks them; Submit sends. The row appears when two or more of one kind wait. Drawn with hosts by name, the later form of the network.
+
+![Several requests, one yes for a kind](modes/together120.svg)
+
+On a light terminal:
+
+![Several requests, one yes for a kind, on a light terminal](modes/together120-light.svg)
+
+<a id="together80"></a>
+## Several requests, one yes for a kind
+
+**Target (1.0).** The Review tab of today, with a row for each kind that has a session answer. Drawn at 80 columns.
+
+Hosts, folders and work folders can be allowed together, each still listed with its command. Enter only marks them; Submit sends. The row appears when two or more of one kind wait. Drawn with hosts by name, the later form of the network.
+
+![Several requests, one yes for a kind](modes/together80.svg)
+
+On a light terminal:
+
+![Several requests, one yes for a kind, on a light terminal](modes/together80-light.svg)
+
+<a id="openbox120"></a>
+## The box of OPEN
+
+**Target (1.0).** `/mode OPEN` asks before it turns OPEN on. It starts on No. Drawn at 120 columns.
+
+The box says what OPEN gives up. A yes for the session also puts it into `Shift+Tab` until the session ends; "keep it" writes `[mode] open_in_cycle = true` into your own file.
+
+![The box of OPEN](modes/openbox120.svg)
+
+<a id="openbox80"></a>
+## The box of OPEN
+
+**Target (1.0).** `/mode OPEN` asks before it turns OPEN on. It starts on No. Drawn at 80 columns.
+
+The box says what OPEN gives up. A yes for the session also puts it into `Shift+Tab` until the session ends; "keep it" writes `[mode] open_in_cycle = true` into your own file.
+
+![The box of OPEN](modes/openbox80.svg)
+
+<a id="open120"></a>
+## An OPEN session starts
+
+**Target (1.0).** From `--open`, with no box: the flag is the answer. Drawn at 120 columns.
+
+One notice: what is not contained, and that nothing takes a change back. After it the frame of the prompt and the status line carry the mode for as long as it lasts.
+
+![An OPEN session starts](modes/open120.svg)
+
+On a light terminal:
+
+![An OPEN session starts, on a light terminal](modes/open120-light.svg)
+
+<a id="open80"></a>
+## An OPEN session starts
+
+**Target (1.0).** From `--open`, with no box: the flag is the answer. Drawn at 80 columns.
+
+One notice: what is not contained, and that nothing takes a change back. After it the frame of the prompt and the status line carry the mode for as long as it lasts.
+
+![An OPEN session starts](modes/open80.svg)
+
+On a light terminal:
+
+![An OPEN session starts, on a light terminal](modes/open80-light.svg)
+
+<a id="resume120"></a>
+## An OPEN session, resumed
+
+**Target (1.0).** A resume without the flag never keeps the mode. Drawn at 120 columns.
+
+One row says what changed and how to get it back.
+
+![An OPEN session, resumed](modes/resume120.svg)
+
+<a id="resume80"></a>
+## An OPEN session, resumed
+
+**Target (1.0).** A resume without the flag never keeps the mode. Drawn at 80 columns.
+
+One row says what changed and how to get it back.
+
+![An OPEN session, resumed](modes/resume80.svg)
+
+<a id="waiting120"></a>
+## A question waits, the work goes on
+
+**Target (1.0).** Not in the behaviour design yet: it needs an engine that goes on past a waiting call. Drawn at 120 columns.
+
+A request does not take the prompt while other work is left. It stands as a tab over the prompt, the same tab the box has. Tab on an empty prompt opens the box; typing goes on as usual.
+
+![A question waits, the work goes on](modes/waiting120.svg)
+
+<a id="waiting80"></a>
+## A question waits, the work goes on
+
+**Target (1.0).** Not in the behaviour design yet: it needs an engine that goes on past a waiting call. Drawn at 80 columns.
+
+A request does not take the prompt while other work is left. It stands as a tab over the prompt, the same tab the box has. Tab on an empty prompt opens the box; typing goes on as usual.
+
+![A question waits, the work goes on](modes/waiting80.svg)
+
+<a id="ran120"></a>
+## What ran unasked: one row
+
+**Target (1.0).** Not in the behaviour design yet. Drawn at 120 columns.
+
+One row when a turn ends, and only if something ran that CONFIRM would have asked about. While the agent works nothing is printed.
+
+![What ran unasked: one row](modes/ran120.svg)
+
+<a id="ran80"></a>
+## What ran unasked: one row
+
+**Target (1.0).** Not in the behaviour design yet. Drawn at 80 columns.
+
+One row when a turn ends, and only if something ran that CONFIRM would have asked about. While the agent works nothing is printed.
+
+![What ran unasked: one row](modes/ran80.svg)
+
+<a id="ranlist120"></a>
+## What ran unasked: the list
+
+**Target (1.0).** Not in the behaviour design yet. It would be a second tab of `/mode`. Drawn at 120 columns.
+
+What changed or reached something, oldest first. It is a list only: undoing from it is a design of its own.
+
+![What ran unasked: the list](modes/ranlist120.svg)
+
+<a id="ranlist80"></a>
+## What ran unasked: the list
+
+**Target (1.0).** Not in the behaviour design yet. It would be a second tab of `/mode`. Drawn at 80 columns.
+
+What changed or reached something, oldest first. It is a list only: undoing from it is a design of its own.
+
+![What ran unasked: the list](modes/ranlist80.svg)

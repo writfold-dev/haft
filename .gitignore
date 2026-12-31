@@ -1,0 +1,21 @@
+# Rust / Cargo build outputs
+/target/
+/dist/
+
+# Lean 4 build & cache artifacts (keep committed proofs/Extracted/)
+/proofs/.lake/
+/proofs/build/
+
+# TLA+ / TLC state dumps & traces (never commit run debris)
+/models/**/states/
+/models/**/*_TTrace_*
+
+# Fuzzing corpora & crash outputs
+/fuzz/target/
+/fuzz/corpus/
+/fuzz/artifacts/
+
+# Local OS / editor noise
+.DS_Store
+*.swp
+*~

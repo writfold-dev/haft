@@ -1,0 +1,203 @@
+# The approval box
+
+When an agent needs you, a box opens over the prompt and takes its place once it has the keyboard: a permission or a question. The boxes for a permission and a question are built as drawn here (22 December 2026, #966); a commit's own box and the wider grants for the network and a folder are not. The rules are in the [operator decisions RFC](../rfcs/2026-12-31-surface-visuals-and-look-plates.md).
+
+**The idea.** One filled tab for each waiting request. Yes, No and Other in the same place every time. A checkbox only where you can pick several things. A Review tab when there is more than one answer.
+
+**What stays true**
+
+- A permission opens on No. Enter alone never says yes. Pressing Enter again and again approves nothing.
+- Each approval is for one exact call. Review lists them one by one, and Submit sends them as separate decisions.
+- The command is always whole. The box names who asks, what it reaches, and why.
+- A wider grant is a separate checkbox, starts empty, is written in yellow, and is sent only with Yes.
+- A request that arrives never moves the focus and never changes what Enter does. The box opened with one request: Enter sends that answer at once. It opened with several: Enter keeps the answer and Submit sends the kept ones.
+- A box takes no key that was meant for the prompt. It has the keyboard by itself only over a prompt that stayed empty for a second; else it [waits for `ctrl+g`](#waits). The next request begins its second anew, so a key meant for one cannot answer the next.
+- A tab you open yourself takes keys 300 ms after it is first drawn.
+
+**Keys** (the last row of the box shows the ones that act now)
+
+| Key | What it does |
+|---|---|
+| `←` `→`, `Tab` `Shift+Tab` | Open the request to the left or right, or Review. Nothing is answered. While you type they do nothing |
+| `↑` `↓` `j` `k` | Move between the choices and the checkboxes, on a long command too |
+| `PgDn` `PgUp`, `Space`, the wheel | Page a command that is longer than its window |
+| `Space` | Tick or untick the focused checkbox. On any other row it does nothing |
+| `Enter` | What the last row says. On a choice: send it, or keep it and open the next request. On a wider checkbox: tick it, never approve. On a question with checkboxes: send the ticked ones; with none ticked it does nothing. On Submit: send all kept answers |
+| `1` to `9` | On a choice: pick it, as Enter would. On a checkbox: tick it. On Other: start typing |
+| `y`, `1` over a draft, outside the sandbox or to publish | Move to Yes; Enter then answers |
+| `y` | Yes, as the Yes row reads, with any ticks. Only on a permission |
+| `n` | No. Only on a permission |
+| `o` | Go to Other and type |
+| `[` `]` | On "This command": cover fewer or more words |
+| `Esc` | The safe answer: No on a permission, dismiss on a question. On Review: go back, and send nothing |
+| `Ctrl+O` | The whole request in the pager |
+| `Ctrl+G` | The box takes the keyboard, or gives it back to the prompt |
+
+Two keys change from today: `Tab` moves between requests and no longer goes to the typed row; `o` does that.
+
+**The tabs** are the filled chips drawn in all frames but the last. Only the open tab has a strong colour, so the eye finds it at once, and the rest of the box keeps the terminal's own background. The fills and their contrast are in [palette.md](palette.md#planned-four-fills-for-tabs).
+
+Generated deterministically by [`render.py`](render.py) from [`src/approval.txt`](src/approval.txt); do not edit SVGs by hand.
+
+| Screen | Spec Status |
+|---|---|
+| [The box waits](#waits) | target (1.0) |
+| [One request](#one) | target (1.0) |
+| [Three requests, one answered](#three) | target (1.0) |
+| [Yes, and wider than once](#wider) | target (1.0) |
+| [A question with checkboxes](#several) | target (1.0) |
+| [A question with one answer, and Other](#other) | target (1.0) |
+| [No, with a reason](#because) | target (1.0) |
+| [Review, then submit](#review) | target (1.0) |
+| [A long command](#long) | target (1.0) |
+| [A long command, not all of it read](#unread) | target (1.0) |
+| [A long command at sixty columns](#unreadnarrow) | target (1.0) |
+| [A request arrives while the box is open](#arrival) | target (1.0) |
+| [Sixty columns](#narrow) | target (1.0) |
+| [Without colour](#nocolour) | target (1.0) |
+| [ASCII](#ascii) | target (1.0) |
+| [A program that commands cannot see](#root) | target (1.0) |
+
+<a id="waits"></a>
+## The box waits
+
+**Target (1.0).** Every box, by one rule: a second over an empty prompt, or `ctrl+g`.
+
+You were typing as the request came. The prompt and its lists stay under the box and your keys go there, whatever they are and however long you pause. The box's last row says how to answer: `ctrl+g` gives the box the prompt's place, and again gives it back with the draft as it was.
+
+![The box waits](approval/waits.svg)
+
+<a id="one"></a>
+## One request
+
+**Target (1.0).** The tab, the choices and the keys: #966. What the box knows today: #551, #547.
+
+One tab, filled, says who asks and for what. Then the whole command, what it reaches, why, and what happens without it. The box opens on No. The last row says what Enter does now.
+
+![One request](approval/one.svg)
+
+<a id="three"></a>
+## Three requests, one answered
+
+**Target (1.0).** The tab row and the kept answers: #966. Children that ask: #552.
+
+One tab for each waiting request, in the order they were raised. Green with ✓ is a yes, red with ✗ is a no, grey still waits, and coral is the open one. An answer is kept in its tab. Nothing is sent before Review.
+
+![Three requests, one answered](approval/three.svg)
+
+<a id="wider"></a>
+## Yes, and wider than once
+
+**Target (1.0).** The look, the keys and "This command": #966, #547, #1351. Not built: the network and a folder for the session, which need the RFC of #937.
+
+Everything wider than this one call is a separate checkbox, under its own heading, and starts empty. Ticking one approves nothing by itself: the Yes row says in words what it would now allow, and only Yes sends it. No sends no tick. For a command outside the sandbox, "This command" covers that exact command line (not a prefix), so `[` and `]` do not appear.
+
+![Yes, and wider than once](approval/wider.svg)
+
+<a id="several"></a>
+## A question with checkboxes
+
+**Target (1.0).** The look: #966. The question tool: #549.
+
+When several answers can be right, each has a checkbox. Space or its number ticks it. Enter sends what is ticked, and the last row counts it.
+
+![A question with checkboxes](approval/several.svg)
+
+<a id="other"></a>
+## A question with one answer, and Other
+
+**Target (1.0).** The look: #966. The question tool: #549.
+
+One answer, so there are no checkboxes. Other is the last choice and the text is typed in its own row. While you type, letters and digits are text.
+
+![A question with one answer, and Other](approval/other.svg)
+
+<a id="because"></a>
+## No, with a reason
+
+**Target (1.0).** The look: #966. A refusal with words is built: #551.
+
+On a permission, Other is a no that tells the agent what to do instead. The row says so while you type, so words such as "yes, but" never run the call. An empty Other is a plain No.
+
+![No, with a reason](approval/because.svg)
+
+<a id="review"></a>
+## Review, then submit
+
+**Target (1.0).** The review tab and the one submit: #966.
+
+Every decision, with the exact thing it is about: a command is whole here too, and a commit has its subject and its number of files. A wider grant is in yellow on a row of its own. Submit sends the answers as separate decisions, each bound to its own call. A request with no answer would say "still waiting" and stay in the queue.
+
+![Review, then submit](approval/review.svg)
+
+<a id="long"></a>
+## A long command
+
+**Target (1.0).** The look: #966. A command is never cut: #551.
+
+The command wraps inside the box and is never cut. The faint ┆ marks a row that goes on from the one above; it is not part of the command. If the command is taller than the terminal it is paged, and Yes stays off until its last row has been shown.
+
+![A long command](approval/long.svg)
+
+<a id="unread"></a>
+## A long command, not all of it read
+
+**Target (1.0).** A key means the same on every box, and one that cannot act says why: #1309.
+
+The window is as tall as the screen allows. The Yes row says why it is off. ↑ and ↓ move between the choices; PgDn, PgUp, Space and the wheel page the command, and y, 1 and Enter on Yes show the next rows too. The row that brings the last one answers nothing.
+
+![A long command, not all of it read](approval/unread.svg)
+
+<a id="unreadnarrow"></a>
+## A long command at sixty columns
+
+**Target (1.0).** #1309. Drawn at 60 columns.
+
+The same box where the terminal is narrow.
+
+![A long command at sixty columns](approval/unreadnarrow.svg)
+
+<a id="arrival"></a>
+## A request arrives while the box is open
+
+**Target (1.0).** Focus by request, not by place: #966.
+
+The first screen again, one second later. A grey tab with the word "new" stands at the right and the count says 2. The open tab and the focused row are the same, and Enter still sends No, for this call only. The last row only gains the arrows at its end. The new request opens next, on its own No.
+
+![A request arrives while the box is open](approval/arrival.svg)
+
+<a id="narrow"></a>
+## Sixty columns
+
+**Target (1.0).** The narrow rule: #966. Drawn at 60 columns.
+
+A tab that is not open keeps its sign and its name and drops the kind. If the tabs still do not fit, the ones far from the open tab become a count such as "+2". The text wraps in its own column, and the last row drops whole hints from the right.
+
+![Sixty columns](approval/narrow.svg)
+
+<a id="nocolour"></a>
+## Without colour
+
+**Target (1.0).** The signs that stand for the fills: #966.
+
+The same screen with NO_COLOR. The open tab has square brackets in the cells its fill had, so nothing moves. The signs say the rest: ✓ yes, ✗ no, ! a permission, ? a question. The focused row has its ❯.
+
+![Without colour](approval/nocolour.svg)
+
+<a id="ascii"></a>
+## ASCII
+
+**Target (1.0).** The glyph map: #966.
+
+The same screen where the terminal has no UTF-8. Each sign has one ASCII cell: v is yes, x is no.
+
+![ASCII](approval/ascii.svg)
+
+<a id="root"></a>
+## A program that commands cannot see
+
+**Target (1.0).** Asked once for the exact folder: #956.
+
+Haft asks, not the agent. The box names the folder, or both when the program is a link, and starts on No. `y` moves to Yes and Enter answers, so no single key widens what commands see. Yes is kept in your own settings, and shows the folder in this project until you remove it.
+
+![A program that commands cannot see](approval/root.svg)

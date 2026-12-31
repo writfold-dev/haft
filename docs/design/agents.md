@@ -1,0 +1,88 @@
+# The rows under the status box
+
+One row for each agent while a child is at work, and one for each task that runs in the background. The row reads left to right as Claude Code's does: who, what it is doing now, and at the right edge how long and how many tokens, so the numbers stand in one column down the rows. The rules are in the [final-design RFC](../rfcs/2026-12-31-surface-visuals-and-look-plates.md) ("Subagents", "Narrow terminals") and in [language.md](language.md#rows-under-the-status-box). The agent rows are #947; the task rows are #950, and what runs a task is #951.
+
+Generated deterministically by [`render.py`](render.py) from [`src/agents.txt`](src/agents.txt); do not edit SVGs by hand.
+
+| Screen | Spec Status |
+|---|---|
+| [Agent rows](#rows) | target (1.0) |
+| [What a row says while an agent works](#rowswork) | target (1.0) |
+| [Children that end leave the live fleet](#rowsended) | target (1.0) |
+| [More agents than rows](#rowsmany) | target (1.0) |
+| [Agent rows at sixty columns](#rows60) | target (1.0) |
+| [Agent rows without colour, in ASCII](#rowsascii) | target (1.0) |
+| [An agent, opened](#rowsopened) | target (1.0) |
+| [A spawn in the transcript](#spawned) | target (1.0) |
+
+<a id="rows"></a>
+## Agent rows
+
+**Target (1.0).** The right side of a row, the time and what main says: #947.
+
+Name, what it is doing now, then the request count, the time and the tokens at the right edge. Main's numbers are this turn's; a child's are its own since it was spawned. A child on another model or effort than main's has it after its name (#976), here in a column of its own, which is planned: today the words start right after it. The rule is in [language.md](language.md#rows-under-the-status-box), the narrow forms in [providers.md](providers.md#children80).
+
+![Agent rows](agents/rows.svg)
+
+<a id="rowswork"></a>
+## What a row says while an agent works
+
+**Target (1.0).** The words of a row: #947. A child that asks: #552.
+
+One state, one phrase: thinking, writing, the call that runs, or that it waits for you. Mail that waits is a flag before the words. A count the provider has not reported yet is blank, never zero.
+
+![What a row says while an agent works](agents/rowswork.svg)
+
+<a id="rowsended"></a>
+## Children that end leave the live fleet
+
+**Target (1.0).** Ended and stopped children retire from the live fleet strip immediately (#1906); their receipt, cost and transcript stay in the transcript and `/agents`.
+
+When a child finishes, fails or is stopped, its row retires from the live fleet strip at once so the strip shows only active work. The transcript prints its `Spawn(...)` summary and cost (see [spawned](#spawned)), and `/agents` keeps its full transcript.
+
+![Children that end leave the live fleet](agents/rowsended.svg)
+
+<a id="rowsmany"></a>
+## More agents than rows
+
+**Target (1.0).** The count line carries the sum of what is folded: #947.
+
+Four rows follow the focus. The count line says how many are folded and what they have used together, in the same column. A second child of one kind is told apart by its address.
+
+![More agents than rows](agents/rowsmany.svg)
+
+<a id="rows60"></a>
+## Agent rows at sixty columns
+
+**Target (1.0).** What gives way first: #947. Drawn at 60 columns.
+
+The words are cut, then the word "tokens" goes. The request count, the time and the tokens are whole at every width from 48 columns; the time and the tokens from 40.
+
+![Agent rows at sixty columns](agents/rows60.svg)
+
+<a id="rowsascii"></a>
+## Agent rows without colour, in ASCII
+
+**Target (1.0).** The glyph map as it is; the rows add no glyph: #947.
+
+The columns are the same. Nothing on a row is said by colour: the state is its glyph and its words, the focus its >.
+
+![Agent rows without colour, in ASCII](agents/rowsascii.svg)
+
+<a id="rowsopened"></a>
+## An agent, opened
+
+**Target (1.0).** The breadcrumb ends with the same two numbers: #947.
+
+The first row of an opened agent names it and what it is doing; its right edge is the row's own time and tokens.
+
+![An agent, opened](agents/rowsopened.svg)
+
+<a id="spawned"></a>
+## A spawn in the transcript
+
+**Target (1.0).** The last row of a spawn says what the child cost, in the row's order: #947.
+
+While it runs, a spawn is one amber head. When the child ends, the row the model was given about it is laid out: its calls, its requests, then the time and the tokens, as on its row. Ctrl+O shows the line as the model got it.
+
+![A spawn in the transcript](agents/spawned.svg)
