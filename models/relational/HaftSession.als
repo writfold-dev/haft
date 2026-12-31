@@ -1,38 +1,33 @@
 /*
  * HaftSession.als — Executable Alloy 6.2 relational & multi-step state specification for Haft 1.0.
  *
- * Mechanically checks (via `/home/tarek/.local/bin/alloy exec -f`) the five core relational
- * and multi-step invariants of Haft across bounded traces:
- *   1. Append-only Transcript DAG: node monotonicity (V in V'), universal branch-head reachability,
- *      and exact distinction between Rewind (moves activeHead := target without mutating existing
- *      named heads, archiving detached tips if uncovered) vs Fork (creates a new named branch head).
- *   2. Turn-Boundary Invariant & Monotone Cut(kappa) Context Projection: Rewind, Fork, and CutNode
- *      may target only completed turn-boundary nodes (never a bare calling ModelWithCalls separated
- *      from its ToolBatch); projectCtx stops at the nearest CutNode (parent = cutAncestor), excludes
- *      100% of nodes <= cutAncestor, and preserves exact 1-to-1 Call <-> Result bracketing (A3).
- *   3. (provider_id, wire_kind) ProviderSig Tuple Isolation: multi-origin endpoints sharing a wire
- *      dialect (e.g. Kimi vs Z.ai on OpenAiChat) never leak opaque signatures across origins (A5).
- *   4. Subagent Fuel Conservation: reserve/deduct child budget at spawn and refund unused remainder
- *      at settlement so parallel children can never overspend root fuel (C8).
- *   5. Causal t_last_empty Frame-Stamped Consent (iff) & Display Lag (AH6): answerAccepted holds iff
- *      shown & gave & t_last_empty >= t_gave + (delta_disp + delta_settle), guaranteeing t_phys > t_glass.
+ * Bounded relational & multi-step state-machine checks (`bounded-model`, via `alloy exec -f`):
+ *   1. Append-only Transcript DAG (`DagMonotoneAndReachable`): node monotonicity (`V in V'`),
+ *      universal branch-head reachability (`T10`: every node in `V` is covered by `heads` at
+ *      every step via eager `detached/<id>` head creation on detached appends), non-destructive
+ *      `StepRewind` (preserves all existing `heads`), and `StepFork` (adds a fresh `NamedBranch`).
+ *   2. Turn-Boundary Invariant, Mid-Turn `Esc` Cancellation & Monotone `Cut(kappa)` Projection
+ *      (`ProjectCtxWellBracketedAndCutSound`): `activeHead` is unconditionally a turn boundary;
+ *      `Rewind`, `Fork`, and `CutNode` target only turn boundaries; mid-stream `Esc` discards
+ *      unclosed calls (`ModelCancelled`) while mid-batch `Esc` synthesizes an interrupted
+ *      tombstone `ToolBatch` closing `inFlightModel`; `projectCtxNodes` stops at the nearest
+ *      `CutNode`, excludes 100% of nodes `<= cutAncestor`, and preserves 1-to-1 `Call <-> Result`.
+ *   3. `(provider_id, wire_kind)` Wire Emission Isolation (`ProviderSigTupleIsolated`):
+ *      wire projection retains `ThoughtSig` iff `(sigProvider, sigWire) == (providerId, wireKind)`
+ *      (isolating multi-origin `OpenAiChatWire` endpoints such as `Kimi` vs `Zai`).
+ *   4. Subagent Fuel Conservation (`FuelConserved`): reserve/deduct child budget at spawn and
+ *      refund unused remainder at settlement so parallel subagents never overspend root fuel.
+ *   5. Causal `t_last_empty` Frame-Stamped Consent & Display Lag (`ConsentCausalSafetyAndProgress`):
+ *      under `AH1`/`AH3`/`AH6`, acceptance implies `t_phys >= t_glass + delta_settle > t_glass`
+ *      (safety) and any settled post-`t_last_empty` answer keystroke is accepted (progress).
  *
- * Calibration summary:
- *   - Positive assertions (all 5 must be UNSAT / expect 0):
- *       1. DagMonotoneAndReachable
- *       2. ProjectCtxWellBracketedAndCutSound
- *       3. ProviderSigTupleIsolated
- *       4. FuelConserved
- *       5. ConsentBidirectionalAndAfterGlass
- *   - Non-vacuity HappyPath probes (must be SAT / expect 1):
- *       * HappyPathDagAndCut
- *       * HappyPathFuelAndConsent
- *   - Negative-control mutants (all 5 must be SAT / expect 1 counterexample found):
- *       1. Mutant_RewindOverwritesBranchHead
- *       2. Mutant_CutOrRewindOnBareCallingModel
- *       3. Mutant_WireKindOnlySigFilter
- *       4. Mutant_CheckFuelWithoutSpawnDeduct
- *       5. Mutant_UpperBoundPollTimestampHijack
+ * Calibration (`TAU-A105` Two-Law Soundness):
+ *   - Zero inline `Mutant_*` predicates in this file; protocol guards live in step transitions
+ *     under `fact SessionTraces` (never baked into static `Node` facts).
+ *   - Non-Tautology Probe: stripping `fact SessionTraces` (or all `fact` blocks) flips 5/5
+ *     `check` assertions from UNSAT to SAT.
+ *   - True Single-Line Perturbation Mutants (`models/relational/mutants/M01..M21_*.als`):
+ *     each drops/weakens one guard and executes the byte-identical `assert <Inv>` (`expect 1`).
  */
 module HaftSession
 
@@ -40,7 +35,7 @@ open util/ordering[DagStep] as DS
 open util/ordering[FuelStep] as FS
 
 // ============================================================================
-// 1. Transcript DAG, Providers, Signatures & Context Projection
+// 1. Transcript DAG Arena, Providers, Signatures & Context Projection
 // ============================================================================
 
 abstract sig ProviderId {}
@@ -70,36 +65,27 @@ abstract sig Node {
   sigs: set ThoughtSig
 }
 
-sig RootNote, UserPrompt, ModelTextOnly extends Node {}
+sig RootNote, UserPrompt, ModelTextOnly, ModelCancelled extends Node {}
 
-// ModelStep that emitted >= 1 tool calls; NOT a resting turn boundary on its own!
+// Calling ModelStep that emitted >= 1 tool calls; NOT a resting turn boundary on its own.
 sig ModelWithCalls extends Node {
   emittedCalls: some CallId
 }
 
-// ToolBatch closing the exact calls of its parent ModelWithCalls; IS a turn boundary.
+// ToolBatch (normal completion or synthesized Esc-interrupted tombstone batch); IS a turn boundary.
 sig ToolBatch extends Node {
-  closedCalls: some CallId
+  closedCalls: some CallId,
+  isTombstoneBatch: one Int
 }
 
-// Compaction Cut(kappa) node: parent equals cutAncestor (the sealed turn boundary).
+// Compaction Cut(kappa) node; parent == cutAncestor is enforced dynamically by StepCompactCut
+// (never baked into static facts so `no_transitions` probes test cut soundness honestly!).
 sig CutNode extends Node {
   cutAncestor: one Node
 }
 
-fact StaticNodeStructure {
-  // Acyclic parent forest; only RootNote lacks a parent.
+fact AcyclicParentGraph {
   no n: Node | n in n.^parent
-  all n: Node | (n in RootNote) <=> (no n.parent)
-
-  // Every ToolBatch sits directly under a ModelWithCalls and closes its exact call set.
-  all b: ToolBatch {
-    b.parent in ModelWithCalls
-    b.closedCalls = (b.parent).emittedCalls
-  }
-
-  // Every CutNode's parent is its sealed cutAncestor.
-  all c: CutNode | c.parent = c.cutAncestor
 }
 
 fun ancestors[n: Node]: set Node {
@@ -114,22 +100,12 @@ fun cutsOnPath[h: Node]: set CutNode {
   ancestors[h] & CutNode
 }
 
-// Monotone one-way context projection project_ctx(G, h):
-// Because ancestors[h] is a linear parent chain and c.parent = c.cutAncestor,
-// subtracting (cutsOnPath[h]).^parent stops at the nearest (newest) CutNode c on ancestors[h],
-// keeping c + every node strictly newer than c while excluding 100% of ancestors[c.cutAncestor]
-// (including any older CutNodes). When no CutNode lies on ancestors[h], returns ancestors[h].
 fun projectCtxNodes[h: Node]: set Node {
   ancestors[h] - ((ancestors[h] & CutNode).^parent)
 }
 
-// Strict tuple filter on (provider_id, wire_kind).
-fun retainedSigs[n: Node, target: ProviderTarget]: set ThoughtSig {
-  { sg: n.sigs | sg.sigProvider = target.providerId and sg.sigWire = target.wireKind }
-}
-
 // ============================================================================
-// 2. Multi-Step Transcript DAG Evolution (Append, Call/Batch, Rewind, Fork, Cut)
+// 2. Multi-Step Transcript DAG & Wire-Projection Evolution (Including Cancel!)
 // ============================================================================
 
 sig DagStep {
@@ -137,27 +113,44 @@ sig DagStep {
   heads: BranchName -> lone Node,
   activeHead: one Node,
   activeBranch: lone BranchName,
-  inFlightModel: lone ModelWithCalls
+  inFlightModel: lone ModelWithCalls,
+  wireTarget: one ProviderTarget,
+  emittedWireSigs: set ThoughtSig
 }
 
 pred HeadCoversNode[s: DagStep, u: Node] {
   some br: BranchName | some s.heads[br] and u in ancestors[s.heads[br]]
 }
 
-pred ArchiveDetachedIfUncovered[s, sn: DagStep, extraChanged: set BranchName] {
-  HeadCoversNode[s, s.activeHead] => {
-    all br: (BranchName - extraChanged) | sn.heads[br] = s.heads[br]
+// Wire projection filter at each step: retains only `(providerId, wireKind)`-matching signatures
+// from the post-cut projected context window of `s.activeHead`.
+pred ValidStepWireEmission[s: DagStep] {
+  s.emittedWireSigs = {
+    sg: (projectCtxNodes[s.activeHead]).sigs |
+      sg.sigProvider = (s.wireTarget).providerId and
+      sg.sigWire = (s.wireTarget).wireKind
+  }
+}
+
+// Eager head update on append: advances `s.activeBranch` when on a branch, or eagerly allocates
+// a fresh `DetachedBranch` `d` in `sn.heads[d] = newTip` when appending from a detached cursor
+// (`no s.activeBranch`) so `T10` (`universal_head_reachability`) holds at every single step!
+pred AdvanceOrAllocateBranchHead[s, sn: DagStep, newTip: Node] {
+  some s.activeBranch => {
+    sn.activeBranch = s.activeBranch
+    sn.heads = s.heads ++ (s.activeBranch -> newTip)
   } else {
-    some d: (DetachedBranch - extraChanged) {
+    some d: DetachedBranch {
       no s.heads[d]
-      sn.heads[d] = s.activeHead
-      all br: (BranchName - extraChanged - d) | sn.heads[br] = s.heads[br]
+      sn.activeBranch = d
+      sn.heads = s.heads ++ (d -> newTip)
     }
   }
 }
 
 pred DagInit[s: DagStep] {
   one r: RootNote | one mainBr: NamedBranch {
+    no r.parent
     s.nodes = r
     s.heads = mainBr -> r
     s.activeHead = r
@@ -175,18 +168,20 @@ pred StepAppendBoundary[s, sn: DagStep, n: Node] {
   sn.nodes = s.nodes + n
   sn.activeHead = n
   no sn.inFlightModel
+  AdvanceOrAllocateBranchHead[s, sn, n]
+}
 
-  some s.activeBranch => {
-    sn.activeBranch = s.activeBranch
-    sn.heads = s.heads ++ (s.activeBranch -> n)
-  } else {
-    some d: DetachedBranch {
-      no s.heads[d]
-      sn.activeBranch = d
-      ArchiveDetachedIfUncovered[s, sn, d]
-      sn.heads[d] = n
-    }
-  }
+// Mid-stream `Esc` (`StopReason::Cancelled`) before a calling batch starts: discards any unclosed
+// `Call` JSON fragment and commits a turn-boundary `ModelCancelled` node with 0 calls.
+pred StepCancelMidStream[s, sn: DagStep, n: ModelCancelled] {
+  no s.inFlightModel
+  n not in s.nodes
+  n.parent = s.activeHead
+
+  sn.nodes = s.nodes + n
+  sn.activeHead = n
+  no sn.inFlightModel
+  AdvanceOrAllocateBranchHead[s, sn, n]
 }
 
 pred StepOpenCallingModel[s, sn: DagStep, m: ModelWithCalls] {
@@ -196,29 +191,37 @@ pred StepOpenCallingModel[s, sn: DagStep, m: ModelWithCalls] {
 
   sn.nodes = s.nodes + m
   sn.inFlightModel = m
+  // `activeHead` remains at the last completed turn boundary while `m` is in flight!
   sn.activeHead = s.activeHead
-
-  some s.activeBranch => {
-    sn.activeBranch = s.activeBranch
-    sn.heads = s.heads ++ (s.activeBranch -> m)
-  } else {
-    some d: DetachedBranch {
-      no s.heads[d]
-      sn.activeBranch = d
-      ArchiveDetachedIfUncovered[s, sn, d]
-      sn.heads[d] = m
-    }
-  }
+  AdvanceOrAllocateBranchHead[s, sn, m]
 }
 
 pred StepCloseToolBatch[s, sn: DagStep, b: ToolBatch] {
   some m: s.inFlightModel {
     b not in s.nodes
     b.parent = m
+    b.closedCalls = m.emittedCalls
+    b.isTombstoneBatch = 0
     sn.nodes = s.nodes + b
     sn.activeHead = b
     no sn.inFlightModel
-    some br: BranchName | s.heads[br] = m
+    sn.activeBranch = s.activeBranch
+    all br: BranchName |
+      sn.heads[br] = ((s.heads[br] = m) => b else s.heads[br])
+  }
+}
+
+// Mid-batch `Esc` (`StopReason::Cancelled` while `inFlightModel = m` is awaiting tool completion):
+// synthesizes an interrupted tombstone `ToolBatch` closing `m.emittedCalls` into a turn boundary!
+pred StepCancelInFlightBatch[s, sn: DagStep, b: ToolBatch] {
+  some m: s.inFlightModel {
+    b not in s.nodes
+    b.parent = m
+    b.closedCalls = m.emittedCalls
+    b.isTombstoneBatch = 1
+    sn.nodes = s.nodes + b
+    sn.activeHead = b
+    no sn.inFlightModel
     sn.activeBranch = s.activeBranch
     all br: BranchName |
       sn.heads[br] = ((s.heads[br] = m) => b else s.heads[br])
@@ -234,7 +237,8 @@ pred StepRewind[s, sn: DagStep, target: Node] {
   sn.activeHead = target
   no sn.activeBranch
   no sn.inFlightModel
-  ArchiveDetachedIfUncovered[s, sn, none]
+  // Preserves all existing named & detached heads intact without truncation!
+  sn.heads = s.heads
 }
 
 pred StepFork[s, sn: DagStep, br: NamedBranch, target: Node] {
@@ -247,8 +251,7 @@ pred StepFork[s, sn: DagStep, br: NamedBranch, target: Node] {
   sn.activeHead = target
   sn.activeBranch = br
   no sn.inFlightModel
-  ArchiveDetachedIfUncovered[s, sn, br]
-  sn.heads[br] = target
+  sn.heads = s.heads ++ (br -> target)
 }
 
 pred StepCompactCut[s, sn: DagStep, c: CutNode] {
@@ -256,22 +259,12 @@ pred StepCompactCut[s, sn: DagStep, c: CutNode] {
   isTurnBoundary[s.activeHead]
   c not in s.nodes
   c.cutAncestor = s.activeHead
+  c.parent = c.cutAncestor
 
   sn.nodes = s.nodes + c
   sn.activeHead = c
   no sn.inFlightModel
-
-  some s.activeBranch => {
-    sn.activeBranch = s.activeBranch
-    sn.heads = s.heads ++ (s.activeBranch -> c)
-  } else {
-    some d: DetachedBranch {
-      no s.heads[d]
-      sn.activeBranch = d
-      ArchiveDetachedIfUncovered[s, sn, d]
-      sn.heads[d] = c
-    }
-  }
+  AdvanceOrAllocateBranchHead[s, sn, c]
 }
 
 pred DagStutter[s, sn: DagStep] {
@@ -284,8 +277,10 @@ pred DagStutter[s, sn: DagStep] {
 
 pred ValidDagStep[s, sn: DagStep] {
   (some n: Node | StepAppendBoundary[s, sn, n])
+  or (some n: ModelCancelled | StepCancelMidStream[s, sn, n])
   or (some m: ModelWithCalls | StepOpenCallingModel[s, sn, m])
   or (some b: ToolBatch | StepCloseToolBatch[s, sn, b])
+  or (some b: ToolBatch | StepCancelInFlightBatch[s, sn, b])
   or (some target: Node | StepRewind[s, sn, target])
   or (some br: NamedBranch, target: Node | StepFork[s, sn, br, target])
   or (some c: CutNode | StepCompactCut[s, sn, c])
@@ -294,6 +289,7 @@ pred ValidDagStep[s, sn: DagStep] {
 
 pred ValidDagTrace {
   DagInit[DS/first]
+  all s: DagStep | ValidStepWireEmission[s]
   all s: (DagStep - DS/last) | ValidDagStep[s, s.next]
 }
 
@@ -332,7 +328,6 @@ pred StepParentConsume[f, fn: FuelStep] {
   fn.childConsumed = f.childConsumed
 }
 
-// Reserve child budget immediately at spawn!
 pred StepSpawnChild[f, fn: FuelStep, c: ChildAgent, budget: Int] {
   c not in f.activeChildren
   f.childConsumed[c] = 0
@@ -359,7 +354,6 @@ pred StepChildConsume[f, fn: FuelStep, c: ChildAgent] {
   fn.childConsumed = f.childConsumed ++ (c -> plus[f.childConsumed[c], 1])
 }
 
-// Refund unused child remainder on settlement!
 pred StepSettleChild[f, fn: FuelStep, c: ChildAgent] {
   c in f.activeChildren
 
@@ -394,7 +388,7 @@ pred ValidFuelTrace {
 }
 
 // ============================================================================
-// 4. Causal t_last_empty Frame-Stamped Consent & AH6 Display Presentation Lag
+// 4. Causal `t_last_empty` Frame-Stamped Consent & AH6 Display Presentation Lag
 // ============================================================================
 
 sig ConsentScenario {
@@ -405,21 +399,8 @@ sig ConsentScenario {
   deltaSettle: one Int,
   tGlass: one Int,
   tLastEmpty: one Int,
-  tPhys: one Int
-}
-
-pred PhysicalConsentAssumptions[sc: ConsentScenario] {
-  sc.hasShown in (0 + 1)
-  sc.hasGave in (0 + 1)
-  sc.tGave >= 0 and sc.tGave <= 2
-  sc.deltaDisp >= 1 and sc.deltaDisp <= 2
-  sc.deltaSettle >= 1 and sc.deltaSettle <= 2
-  // AH6: display pixels appear on glass within deltaDisp of writer flush tGave.
-  sc.tGlass >= sc.tGave
-  sc.tGlass <= plus[sc.tGave, sc.deltaDisp]
-  // B7 / AH1 + AH3: tLastEmpty sampled before last empty poll(0) == 0 is a lower bound on tPhys!
-  sc.tLastEmpty >= 0
-  sc.tLastEmpty <= sc.tPhys
+  tPhys: one Int,
+  accepted: one Int
 }
 
 pred OwnerAcceptsAnswer[sc: ConsentScenario] {
@@ -428,184 +409,134 @@ pred OwnerAcceptsAnswer[sc: ConsentScenario] {
   sc.tLastEmpty >= plus[sc.tGave, plus[sc.deltaDisp, sc.deltaSettle]]
 }
 
+pred ValidConsentEvaluation[sc: ConsentScenario] {
+  sc.hasShown in (0 + 1)
+  sc.hasGave in (0 + 1)
+  sc.accepted in (0 + 1)
+  sc.tGave >= 0 and sc.tGave <= 2
+  sc.deltaDisp >= 1 and sc.deltaDisp <= 2
+  sc.deltaSettle >= 1 and sc.deltaSettle <= 2
+  // AH6: display pixels appear on glass within deltaDisp of writer flush tGave.
+  sc.tGlass >= sc.tGave
+  sc.tGlass <= plus[sc.tGave, sc.deltaDisp]
+  // AH1 + AH3: tLastEmpty sampled before last empty poll(0) == 0 is a lower bound on tPhys!
+  sc.tLastEmpty >= 0
+  sc.tLastEmpty <= sc.tPhys
+  // Owner reducer acceptance decision:
+  (sc.accepted = 1) <=> OwnerAcceptsAnswer[sc]
+}
+
+fact SessionTraces {
+  ValidDagTrace
+  ValidFuelTrace
+  all sc: ConsentScenario | ValidConsentEvaluation[sc]
+}
+
 // ============================================================================
-// 5. Positive Soundness Assertions (All 5 Must Verify UNSAT / expect 0)
+// 5. Positive Soundness Assertions (ALL 5 MUST BE UNSAT -> expect 0)
 // ============================================================================
 
 assert DagMonotoneAndReachable {
-  ValidDagTrace => {
-    all s: (DagStep - DS/last) {
-      s.nodes in (s.next).nodes
-      (some target: Node | StepRewind[s, s.next, target]) =>
-        (all br: NamedBranch | (s.next).heads[br] = s.heads[br])
-    }
-    all s: DagStep, u: s.nodes | HeadCoversNode[s, u]
+  all s: (DagStep - DS/last) {
+    s.nodes in (s.next).nodes
+    (some target: Node | StepRewind[s, s.next, target]) =>
+      (all br: BranchName | (s.next).heads[br] = s.heads[br])
   }
+  all s: DagStep, u: s.nodes | HeadCoversNode[s, u]
 }
-check DagMonotoneAndReachable for 4 but 4 DagStep, 1 FuelStep, 3 BranchName, 2 CallId, 4 Int expect 0
+check DagMonotoneAndReachable for 4 but 5 DagStep, 1 FuelStep, 3 BranchName, 1 CallId, 1 ConsentScenario, 4 Int expect 0
 
 assert ProjectCtxWellBracketedAndCutSound {
-  ValidDagTrace => {
-    all s: DagStep | no s.inFlightModel => {
-      isTurnBoundary[s.activeHead]
-      all br: BranchName | some s.heads[br] => isTurnBoundary[s.heads[br]]
+  // Unconditional resting turn-boundary invariant on `activeHead` (even while `inFlightModel` streams!):
+  all s: DagStep | isTurnBoundary[s.activeHead]
 
-      all h: (s.activeHead + s.heads[BranchName]) {
-        let proj = projectCtxNodes[h] {
-          proj in s.nodes
-          // At most one CutNode (the nearest cut) ever survives into proj, and 0 nodes <= its cutAncestor survive!
-          lone (proj & CutNode)
-          all c: (cutsOnPath[h]) | no (proj & ancestors[c.cutAncestor])
-          // Zero orphaned tool_use: every calling ModelWithCalls in proj has its closing ToolBatch in proj.
-          all m: (proj & ModelWithCalls) | one b: (proj & ToolBatch) | b.parent = m and b.closedCalls = m.emittedCalls
-          // Zero orphaned tool_result: every ToolBatch in proj has its parent ModelWithCalls in proj.
-          all b: (proj & ToolBatch) | b.parent in (proj & ModelWithCalls)
-        }
+  all s: DagStep | no s.inFlightModel => {
+    all br: BranchName | some s.heads[br] => isTurnBoundary[s.heads[br]]
+
+    all h: (s.activeHead + s.heads[BranchName]) {
+      let proj = projectCtxNodes[h] {
+        proj in s.nodes
+        lone (proj & CutNode)
+        all c: cutsOnPath[h] | no (proj & ancestors[c.cutAncestor])
+        all m: (proj & ModelWithCalls) | one b: (proj & ToolBatch) | b.parent = m and b.closedCalls = m.emittedCalls
+        all b: (proj & ToolBatch) | b.parent in (proj & ModelWithCalls)
       }
     }
   }
 }
-check ProjectCtxWellBracketedAndCutSound for 5 but 5 DagStep, 1 FuelStep, 3 BranchName, 2 CallId, 1 ThoughtSig, 4 Int expect 0
+check ProjectCtxWellBracketedAndCutSound for 5 but 5 DagStep, 1 FuelStep, 3 BranchName, 2 CallId, 1 ThoughtSig, 1 ConsentScenario, 4 Int expect 0
 
 assert ProviderSigTupleIsolated {
-  all n: Node, t: ProviderTarget, sg: ThoughtSig |
-    (sg in retainedSigs[n, t]) <=>
-      (sg in n.sigs and sg.sigProvider = t.providerId and sg.sigWire = t.wireKind)
+  all s: DagStep {
+    all sg: s.emittedWireSigs |
+      sg in (projectCtxNodes[s.activeHead]).sigs and
+      sg.sigProvider = (s.wireTarget).providerId and
+      sg.sigWire = (s.wireTarget).wireKind
+    all sg: (projectCtxNodes[s.activeHead]).sigs |
+      (sg.sigProvider = (s.wireTarget).providerId and sg.sigWire = (s.wireTarget).wireKind)
+        => sg in s.emittedWireSigs
+  }
 }
-check ProviderSigTupleIsolated for 4 but 1 DagStep, 1 FuelStep, 4 Int expect 0
+check ProviderSigTupleIsolated for 4 but 3 DagStep, 1 FuelStep, 2 BranchName, 1 CallId, 1 ConsentScenario, 4 Int expect 0
 
 assert FuelConserved {
-  ValidFuelTrace => {
-    all f: FuelStep {
-      f.parentRem >= 0
-      f.parentConsumed >= 0
-      all c: f.activeChildren | f.childRem[c] >= 0
-      all c: ChildAgent | f.childConsumed[c] >= 0
+  all f: FuelStep {
+    f.parentRem >= 0
+    f.parentConsumed >= 0
+    all c: f.activeChildren | f.childRem[c] >= 0
+    all c: ChildAgent | f.childConsumed[c] >= 0
+    plus[
+      plus[f.parentRem, f.parentConsumed],
       plus[
-        plus[f.parentRem, f.parentConsumed],
-        plus[
-          (sum c: f.activeChildren | f.childRem[c]),
-          (sum c: ChildAgent | f.childConsumed[c])
-        ]
-      ] = f.rootInitFuel
-    }
+        (sum c: f.activeChildren | f.childRem[c]),
+        (sum c: ChildAgent | f.childConsumed[c])
+      ]
+    ] = f.rootInitFuel
   }
 }
-check FuelConserved for 4 but 5 FuelStep, 1 DagStep, 2 ChildAgent, 4 Int expect 0
+check FuelConserved for 4 but 5 FuelStep, 1 DagStep, 2 ChildAgent, 1 ConsentScenario, 4 Int expect 0
 
-assert ConsentBidirectionalAndAfterGlass {
-  all sc: ConsentScenario | PhysicalConsentAssumptions[sc] => {
-    (OwnerAcceptsAnswer[sc] <=>
-      (sc.hasShown = 1 and sc.hasGave = 1 and sc.tLastEmpty >= plus[sc.tGave, plus[sc.deltaDisp, sc.deltaSettle]]))
-    OwnerAcceptsAnswer[sc] => (sc.tPhys >= plus[sc.tGlass, sc.deltaSettle] and sc.tPhys > sc.tGlass)
+assert ConsentCausalSafetyAndProgress {
+  all sc: ConsentScenario {
+    // Safety: accepted answer occurred strictly after pixels appeared on glass + settle window
+    (sc.accepted = 1) => (
+      sc.hasShown = 1 and
+      sc.hasGave = 1 and
+      sc.tPhys >= plus[sc.tGlass, sc.deltaSettle] and
+      sc.tPhys > sc.tGlass
+    )
+    // Progress: a settled keystroke whose pre-empty-poll timestamp cleared disp + settle is never falsely dropped
+    (sc.hasShown = 1 and sc.hasGave = 1 and
+     sc.tLastEmpty >= plus[sc.tGave, plus[sc.deltaDisp, sc.deltaSettle]])
+      => (sc.accepted = 1)
   }
 }
-check ConsentBidirectionalAndAfterGlass for 3 but 1 DagStep, 1 FuelStep, 4 Int expect 0
+check ConsentCausalSafetyAndProgress for 3 but 1 DagStep, 1 FuelStep, 2 ConsentScenario, 4 Int expect 0
 
 // ============================================================================
-// 6. Non-Vacuity HappyPath Probes (Both Must Verify SAT / expect 1)
+// 6. Non-Vacuity HappyPath Witnesses (ALL 3 MUST BE SAT -> expect 1)
 // ============================================================================
 
-pred HappyPathDagAndCut {
-  ValidDagTrace
+run HappyPathDagCutAndRewind {
   some s: (DagStep - DS/last), m: ModelWithCalls | StepOpenCallingModel[s, s.next, m]
   some s: (DagStep - DS/last), b: ToolBatch | StepCloseToolBatch[s, s.next, b]
-  some s: (DagStep - DS/last), br: NamedBranch, t: Node | StepFork[s, s.next, br, t]
   some s: (DagStep - DS/last), t: Node | StepRewind[s, s.next, t]
+  some s: (DagStep - DS/last), n: Node | no s.activeBranch and StepAppendBoundary[s, s.next, n]
   some s: (DagStep - DS/last), c: CutNode | StepCompactCut[s, s.next, c]
   no (DS/last).inFlightModel
-}
-run HappyPathDagAndCut for 5 but 6 DagStep, 1 FuelStep, 3 BranchName, 1 CallId, 1 ThoughtSig, 4 Int expect 1
+} for 6 but 6 DagStep, 1 FuelStep, 3 BranchName, 1 CallId, 1 ThoughtSig, 1 ConsentScenario, 4 Int expect 1
 
-pred HappyPathFuelAndConsent {
-  ValidFuelTrace
+run HappyPathMidTurnCancelAndFork {
+  some s: (DagStep - DS/last), n: ModelCancelled | StepCancelMidStream[s, s.next, n]
+  some s: (DagStep - DS/last), m: ModelWithCalls | StepOpenCallingModel[s, s.next, m]
+  some s: (DagStep - DS/last), b: ToolBatch | StepCancelInFlightBatch[s, s.next, b]
+  some s: (DagStep - DS/last), br: NamedBranch, t: Node | StepFork[s, s.next, br, t]
+  some s: DagStep | some s.emittedWireSigs
+} for 6 but 6 DagStep, 1 FuelStep, 3 BranchName, 1 CallId, 2 ThoughtSig, 1 ConsentScenario, 4 Int expect 1
+
+run HappyPathFuelAndConsent {
   some f: (FuelStep - FS/last), c: ChildAgent, b: Int | StepSpawnChild[f, f.next, c, b]
   some f: (FuelStep - FS/last), c: ChildAgent | StepChildConsume[f, f.next, c]
   some f: (FuelStep - FS/last), c: ChildAgent | StepSettleChild[f, f.next, c]
-  some sc: ConsentScenario | PhysicalConsentAssumptions[sc] and OwnerAcceptsAnswer[sc]
-}
-run HappyPathFuelAndConsent for 3 but 4 FuelStep, 1 DagStep, 2 ChildAgent, 1 ConsentScenario, 4 Int expect 1
-
-// ============================================================================
-// 7. Planted Negative-Control Mutants (All 5 Must Verify SAT / expect 1)
-// ============================================================================
-
-pred BrokenRewindOverwritesHead[s, sn: DagStep, target: Node] {
-  no s.inFlightModel
-  some s.activeBranch
-  target in s.nodes
-  isTurnBoundary[target]
-  sn.nodes = s.nodes
-  sn.activeHead = target
-  sn.activeBranch = s.activeBranch
-  no sn.inFlightModel
-  sn.heads = s.heads ++ (s.activeBranch -> target) // BUG: overwrites branch tip, orphaning descendants!
-}
-
-assert Mutant_RewindOverwritesBranchHead {
-  (DagInit[DS/first] and all s: (DagStep - DS/last) |
-    (ValidDagStep[s, s.next] or (some t: Node | BrokenRewindOverwritesHead[s, s.next, t])))
-  => (all s: DagStep, u: s.nodes | HeadCoversNode[s, u])
-}
-check Mutant_RewindOverwritesBranchHead for 4 but 4 DagStep, 1 FuelStep, 2 BranchName, 4 Int expect 1
-
-pred BrokenRewindAllowsBareCall[s, sn: DagStep, target: Node] {
-  target in (s.nodes & ModelWithCalls) // BUG: missing isTurnBoundary[target]!
-  sn.nodes = s.nodes
-  sn.activeHead = target
-  no sn.activeBranch
-  no sn.inFlightModel
-  sn.heads = s.heads
-}
-
-assert Mutant_CutOrRewindOnBareCallingModel {
-  (DagInit[DS/first] and all s: (DagStep - DS/last) |
-    (ValidDagStep[s, s.next] or (some t: Node | BrokenRewindAllowsBareCall[s, s.next, t])))
-  => (all s: DagStep | no s.inFlightModel =>
-        (let proj = projectCtxNodes[s.activeHead] |
-          all m: (proj & ModelWithCalls) | one b: (proj & ToolBatch) | b.parent = m))
-}
-check Mutant_CutOrRewindOnBareCallingModel for 4 but 4 DagStep, 1 FuelStep, 2 BranchName, 1 CallId, 4 Int expect 1
-
-fun brokenWireOnlySigs[n: Node, target: ProviderTarget]: set ThoughtSig {
-  { sg: n.sigs | sg.sigWire = target.wireKind } // BUG: ignores providerId!
-}
-
-assert Mutant_WireKindOnlySigFilter {
-  all n: Node, t: ProviderTarget, sg: ThoughtSig |
-    (sg in brokenWireOnlySigs[n, t]) => (sg.sigProvider = t.providerId)
-}
-check Mutant_WireKindOnlySigFilter for 3 but 1 DagStep, 1 FuelStep, 4 Int expect 1
-
-pred BrokenSpawnNoDeduct[f, fn: FuelStep, c: ChildAgent, budget: Int] {
-  c not in f.activeChildren
-  f.childConsumed[c] = 0
-  budget > 0
-  budget <= f.parentRem
-  fn.rootInitFuel = f.rootInitFuel
-  fn.parentRem = f.parentRem // BUG: failed to reserve/deduct budget at spawn!
-  fn.parentConsumed = f.parentConsumed
-  fn.activeChildren = f.activeChildren + c
-  fn.childRem = f.childRem ++ (c -> budget)
-  fn.childConsumed = f.childConsumed
-}
-
-assert Mutant_CheckFuelWithoutSpawnDeduct {
-  (FuelInit[FS/first] and all f: (FuelStep - FS/last) |
-    (ValidFuelStep[f, f.next] or (some c: ChildAgent, b: Int | BrokenSpawnNoDeduct[f, f.next, c, b])))
-  => (all f: FuelStep |
-        plus[(sum c: f.activeChildren | f.childRem[c]), f.parentRem] <= f.rootInitFuel)
-}
-check Mutant_CheckFuelWithoutSpawnDeduct for 3 but 4 FuelStep, 1 DagStep, 2 ChildAgent, 4 Int expect 1
-
-assert Mutant_UpperBoundPollTimestampHijack {
-  all sc: ConsentScenario |
-    (sc.hasShown = 1 and sc.hasGave = 1
-     and sc.tGave >= 1 and sc.deltaDisp = 1 and sc.deltaSettle = 1
-     and sc.tGlass = plus[sc.tGave, sc.deltaDisp]
-     and sc.tPhys >= 0
-     and sc.tLastEmpty >= sc.tPhys // BUG: upper-bound post-wakeup poll timestamp!
-     and OwnerAcceptsAnswer[sc])
-    => (sc.tPhys > sc.tGlass)
-}
-check Mutant_UpperBoundPollTimestampHijack for 3 but 1 ConsentScenario, 1 DagStep, 1 FuelStep, 4 Int expect 1
+  some sc: ConsentScenario | sc.accepted = 1
+} for 3 but 4 FuelStep, 1 DagStep, 2 ChildAgent, 1 ConsentScenario, 4 Int expect 1
