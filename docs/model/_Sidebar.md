@@ -1,0 +1,15 @@
+### **Haft 1.0 Living Model**
+
+- **[Home](Home)**
+- **[The Model (`M_haft`)](The-Model)**
+- **[Verification Boundaries](Verification-Boundaries)**
+- **[Completeness Basis (`T01–T24`)](Completeness-Basis)**
+- **[Visual Laws & Look-Plates](Visual-Laws)**
+- **[6-Crate Architecture](Architecture)**
+
+---
+
+### **Contracts & Plates**
+- [RFC Registry (`docs/rfcs/`)](https://github.com/writfold-dev/haft/tree/main/docs/rfcs)
+- [Visual Design Gallery (`docs/design/`)](https://github.com/writfold-dev/haft/tree/main/docs/design)
+- [AGENTS.md (Iron Laws)](https://github.com/writfold-dev/haft/blob/main/AGENTS.md)
