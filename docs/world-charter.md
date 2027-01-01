@@ -1,6 +1,7 @@
 # World charter: haft
 
-Status:    draft; sections 2 and 3 are provisional on D1
+Status:    accepted by the owner on 1 January 2027, as proposed (section 6);
+           sections 2 and 3 are provisional on D1
 Brief:     docs/decision-brief.md, unsigned
 Inventory: docs/world-inventory.md at 6793c7b, design only
 Code read: none. All is intended; every fact is [read], nothing was run.
@@ -72,7 +73,7 @@ Statement:  Whatever the agent asks for, no effect outside the granted box profi
             a consent recorded before it.
 Protects:   T2, T4.
 Parameter:  D2, D3, D4.
-Status:     proposed
+Status:     proposed (in force as proposed, provisional)
 Evidence today: none.
 Check to write: an invariant against the actors' moves (method 4; Alloy).
 
@@ -82,7 +83,7 @@ Statement:  From every state in which haft waits or refuses, some operation open
             what it was owed.
 Protects:   T1, T3, T4.
 Parameter:  D4, D5, D6.
-Status:     proposed
+Status:     proposed (in force as proposed, provisional)
 Evidence today: none.
 Check to write: enabled and decreasing, over inventory E (method 4; Alloy).
 
@@ -91,7 +92,7 @@ Statement:  Whatever haft sends tally or kerf lies within what they accept; what
             late, broken or nothing, is handled by a stated rule.
 Protects:   T6, T7.
 Parameter:  D7, Q3.
-Status:     proposed
+Status:     proposed (in force as proposed, provisional)
 Evidence today: none.
 Check to write: producer within consumer, on shared examples (method 4; tests).
 
@@ -142,6 +143,17 @@ Earlier claims, not evidence: `models/relational/`, `docs/model/`, `docs/basis/`
 ## 6. Acceptance record
 | id | Answer | The owner's words | Date | Where said |
 |---|---|---|---|---|
+| 3b | not struck | the quotation below | 1 January 2027 | in the working session |
+
+Accepted by the owner on 1 January 2027, as proposed. The owner's words:
+
+> "for the charters mark them as accepted please and if I find anything missing while going through them I'll come back here to brainstorm"
+
+Every option marked as proposed is in force. The owner may reopen any row. A change to an accepted charter is an amendment proposed to the owner, never made by an agent.
+
+**Contested rows, left for the owner: D1, D2, D3, D4, D5, D6 and D7.** A general acceptance does not answer a contested row; only the owner's answer by row id does. Until then each stays open, its proposed option is in force provisionally under the general acceptance, and a check written on it is marked `provisional`. One message can answer them all.
+
+The deferred rows (3c) stay deferred until their deciding events.
 
 ## 7. Amendment log
 | # | Date | What changed | Why (evidence) | Signed |

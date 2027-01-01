@@ -107,7 +107,7 @@ Inside an interactive `haft` session:
 - [AGENTS.md](AGENTS.md) — Iron Laws, 6-crate advisory scale bands (`~20k–30k` prod SLOC), zero-ratchet Tauten v2.11 rules, and 7-layer verification discipline.
 - [Visual Design & Look-Plate Reference](docs/design/README.md) — Curated Swiss Grid design language, Obsidian Graphite & Cotton Paper palettes, syntax tones, and deterministic SVG mock plates (`render.py`).
 - [RFC Registry](docs/rfcs/README.md) — The 4 accepted clean-slate RFCs governing Haft 1.0.
-- [Decision brief](docs/decision-brief.md) and [world charter](docs/world-charter.md) — Drafts awaiting the owner, with the [design inventory](docs/world-inventory.md) they cite.
+- [Decision brief](docs/decision-brief.md) and [world charter](docs/world-charter.md) — The brief is a draft awaiting the owner; the charter was accepted by the owner on 1 January 2027, as proposed. See also the [design inventory](docs/world-inventory.md) they cite.
 - [The Living Model](docs/model/README.md) — Physical substrates, factored Mealy algebra, axioms (`M1–M3`, `H1–H7`), `T01–T26` completeness basis, visual laws, and verification boundaries.
 
 ## License
