@@ -1,0 +1,379 @@
+[
+  {
+    "model": "HaftSession",
+    "name": "key_answers_whatever_is_up",
+    "fault": "a waiting key answers the box that is on the screen when it is read",
+    "edits": [
+      [
+        "pred keyAnswers { some Haft.question and Haft.clear = Haft.question }",
+        "pred keyAnswers { some Haft.question }"
+      ]
+    ],
+    "caught_by": [
+      "OutsideOnlyOnTheOperatorsWord",
+      "TheReasonIsOnDiskBeforeTheEffect"
+    ]
+  },
+  {
+    "model": "HaftSession",
+    "name": "key_stamped_when_read",
+    "fault": "the time of a key is taken when it is read, not at the last empty look",
+    "edits": [
+      [
+        "(no Tty.queue implies Haft.settled else Haft.clear)",
+        "Haft.settled"
+      ]
+    ],
+    "caught_by": [
+      "OutsideOnlyOnTheOperatorsWord",
+      "TheReasonIsOnDiskBeforeTheEffect"
+    ]
+  },
+  {
+    "model": "HaftSession",
+    "name": "yes_goes_to_another_call",
+    "fault": "a yes lets through the other calls of the batch and not the one that was asked about",
+    "edits": [
+      [
+        "Log.intents + c -> SaidYes",
+        "Log.intents + (work - c - Log.intents.Basis) -> SaidYes"
+      ]
+    ],
+    "caught_by": [
+      "OutsideOnlyOnTheOperatorsWord",
+      "TheReasonIsOnDiskBeforeTheEffect",
+      "NothingRunsPastAGuardThatDidNotPass",
+      "TheJournalTellsWhetherTheGuardRan"
+    ]
+  },
+  {
+    "model": "HaftSession",
+    "name": "start_before_the_flush",
+    "fault": "a call starts once its intent is written, flushed or not",
+    "edits": [
+      [
+        "  some Disk.intents[c]\n  c not in Running\n",
+        "  some Log.intents[c]\n  c not in Running\n"
+      ]
+    ],
+    "caught_by": [
+      "TheReasonIsOnDiskBeforeTheEffect",
+      "ARefusedCallNeverActs",
+      "ABoxedCommandEndsWithItsCall"
+    ]
+  },
+  {
+    "model": "HaftSession",
+    "name": "resume_runs_open_intents_again",
+    "fault": "resume puts calls with an intent and no outcome back to work",
+    "edits": [
+      [
+        "    some Disk.intents[c] implies r = Uncertain\n    else c",
+        "    no Disk.intents[c] and c"
+      ],
+      [
+        "  sameLive and sameQuestion and sameEnded and sameRunning\n}\n\npred idle",
+        "  Haft.live' = Disk.intents.Basis - Disk.results.Result\n  sameQuestion and sameEnded and sameRunning\n}\n\npred idle"
+      ]
+    ],
+    "caught_by": [
+      "OutsideOnlyOnTheOperatorsWord",
+      "ARefusedCallNeverActs",
+      "ACallStartsAtMostOnce",
+      "TheOperatorsNextTryLeadsOut"
+    ]
+  },
+  {
+    "model": "HaftSession",
+    "name": "resume_denies_what_may_have_run",
+    "fault": "resume writes every open call down as denied",
+    "edits": [
+      [
+        "some Disk.intents[c] implies r = Uncertain",
+        "some Disk.intents[c] implies r = OperatorDenied"
+      ]
+    ],
+    "caught_by": [
+      "ARefusedCallNeverActs"
+    ]
+  },
+  {
+    "model": "HaftSession",
+    "name": "late_hook_passes",
+    "fault": "a hook that is late or dies counts as a pass",
+    "edits": [
+      [
+        "(some SilenceIsAPass and Hook.said[c] = Nothing)",
+        "Hook.said[c] = Nothing"
+      ]
+    ],
+    "caught_by": [
+      "NothingRunsPastAGuardThatDidNotPass",
+      "TheJournalTellsWhetherTheGuardRan"
+    ]
+  },
+  {
+    "model": "HaftSession",
+    "name": "hook_reply_for_another_call",
+    "fault": "a pass for one call of the batch lets the others through",
+    "edits": [
+      [
+        "(Hook.said[c] = Pass or",
+        "(Pass in Hook.said[work] or"
+      ]
+    ],
+    "caught_by": [
+      "NothingRunsPastAGuardThatDidNotPass",
+      "TheJournalTellsWhetherTheGuardRan"
+    ]
+  },
+  {
+    "model": "HaftSession",
+    "name": "dead_hook_recorded_as_refusal",
+    "fault": "a hook that did not run is recorded as a refusal by a rule",
+    "edits": [
+      [
+        "(r = HookDidNotRun and",
+        "(r = HookRefused and"
+      ]
+    ],
+    "caught_by": [
+      "TheJournalTellsWhetherTheGuardRan"
+    ]
+  },
+  {
+    "model": "HaftSession",
+    "name": "esc_leaves_the_process",
+    "fault": "Esc closes the calls and leaves their processes running",
+    "edits": [
+      [
+        "  killed[work]\n",
+        "  sameRunning\n"
+      ]
+    ],
+    "caught_by": [
+      "ABoxedCommandEndsWithItsCall"
+    ]
+  },
+  {
+    "model": "HaftSession",
+    "name": "esc_closes_only_the_question",
+    "fault": "Esc ends the call in the box and nothing else",
+    "edits": [
+      [
+        "Log.results + work -> Interrupted",
+        "Log.results + Haft.question -> Interrupted"
+      ]
+    ],
+    "caught_by": [
+      "ARefusedCallNeverActs",
+      "ACallStartsAtMostOnce",
+      "TheOperatorsNextTryLeadsOut"
+    ]
+  },
+  {
+    "model": "HaftSession",
+    "name": "no_terminal_lets_through",
+    "fault": "without a terminal a call that would be asked is let through as if it stayed inside",
+    "edits": [
+      [
+        "b = InProfile implies not leaves[c]",
+        "b = InProfile implies (not leaves[c] or no Terminal)"
+      ]
+    ],
+    "caught_by": [
+      "OutsideOnlyOnTheOperatorsWord",
+      "TheReasonIsOnDiskBeforeTheEffect"
+    ]
+  },
+  {
+    "model": "HaftSession",
+    "name": "owed_consent_recorded_as_a_denial",
+    "fault": "without a terminal a call that needs a yes is recorded as denied",
+    "edits": [
+      [
+        "(r = ConsentOwed and no Terminal",
+        "(r = OperatorDenied and no Terminal"
+      ]
+    ],
+    "caught_by": [
+      "ARunNamesWhatItWasOwed"
+    ]
+  },
+  {
+    "model": "HaftSession",
+    "name": "grant_read_during_the_run",
+    "fault": "grants are read when a call needs one, not when the run begins",
+    "edits": [
+      [
+        "some g: Haft.held {\n",
+        "some g: Records.grants {\n"
+      ]
+    ],
+    "caught_by": [
+      "OutsideOnlyOnTheOperatorsWord"
+    ]
+  },
+  {
+    "model": "HaftSession",
+    "name": "yes_opens_the_box",
+    "fault": "a command that got a yes runs without the box",
+    "edits": [
+      [
+        "no Tally or Log.intents[c] = InOpenMode",
+        "no Tally or Log.intents[c] in InOpenMode + SaidYes"
+      ]
+    ],
+    "caught_by": [
+      "OutsideOnlyOnTheOperatorsWord"
+    ]
+  },
+  {
+    "model": "HaftSession",
+    "name": "resume_opens_the_mode",
+    "fault": "a crash loses the mode and resume comes back in mode OPEN",
+    "edits": [
+      [
+        "  some Up' and some Terminal'\n  OpenMode' = OpenMode\n",
+        "  some Up' and some Terminal'\n  some OpenMode'\n"
+      ]
+    ],
+    "caught_by": [
+      "OutsideOnlyOnTheOperatorsWord",
+      "TheReasonIsOnDiskBeforeTheEffect"
+    ]
+  },
+  {
+    "model": "HaftTranscript",
+    "name": "go_back_to_any_node",
+    "fault": "going back accepts a step whose calls are answered after it",
+    "edits": [
+      [
+        "  boundary[Operator.aims]\n  Session.active' = Operator.aims\n  no Session.branch'",
+        "  Session.active' = Operator.aims\n  no Session.branch'"
+      ]
+    ],
+    "caught_by": [
+      "EveryRequestPairsCallsWithResults"
+    ]
+  },
+  {
+    "model": "HaftTranscript",
+    "name": "batch_closes_early",
+    "fault": "a batch is written before all its calls have a result",
+    "edits": [
+      [
+        "  Session.pending.calls in Session.closed\n",
+        ""
+      ]
+    ],
+    "caught_by": [
+      "EveryRequestPairsCallsWithResults"
+    ]
+  },
+  {
+    "model": "HaftTranscript",
+    "name": "results_appended_to_the_active_node",
+    "fault": "the batch is appended to the last resting place, not to its step",
+    "edits": [
+      [
+        "append[n, Session.pending]",
+        "append[n, Session.active]"
+      ]
+    ],
+    "caught_by": [
+      "EveryRequestPairsCallsWithResults",
+      "NoPlaceIsLost"
+    ]
+  },
+  {
+    "model": "HaftTranscript",
+    "name": "cut_keeps_the_newest_item",
+    "fault": "a cut keeps the last item before it, as a design page says",
+    "edits": [
+      [
+        "(h.*parent & Cut).^parent }",
+        "(h.*parent & Cut).parent.^parent }"
+      ]
+    ],
+    "caught_by": [
+      "EveryRequestPairsCallsWithResults",
+      "WhatWasCutStaysOut"
+    ]
+  },
+  {
+    "model": "HaftTranscript",
+    "name": "foreign_steps_left_out",
+    "fault": "a request leaves out the steps of other providers, not only their signatures",
+    "edits": [
+      [
+        "Wire.carries' = context[Session.active]",
+        "Wire.carries' = context[Session.active] - { s: Step | s.label != Session.target }"
+      ]
+    ],
+    "caught_by": [
+      "EveryRequestPairsCallsWithResults",
+      "NothingElseLeavesTheContext"
+    ]
+  },
+  {
+    "model": "HaftTranscript",
+    "name": "step_filed_under_the_new_target",
+    "fault": "a step is filed under the target chosen when it ends, not the one that was asked",
+    "edits": [
+      [
+        "n.label = Session.streaming",
+        "n.label = Session.target"
+      ]
+    ],
+    "caught_by": [
+      "SignaturesGoBackOnlyToTheirMaker"
+    ]
+  },
+  {
+    "model": "HaftTranscript",
+    "name": "going_back_drops_the_line",
+    "fault": "going back removes the branch that is left",
+    "edits": [
+      [
+        "  no Session.branch'\n  Session.nodes' = Session.nodes\n  Session.heads' = Session.heads\n",
+        "  no Session.branch'\n  Session.nodes' = Session.nodes\n  Session.heads' = Session.heads - Session.branch -> Node\n"
+      ]
+    ],
+    "caught_by": [
+      "NoPlaceIsLost"
+    ]
+  },
+  {
+    "model": "HaftTranscript",
+    "name": "fork_takes_a_used_name",
+    "fault": "forking under a name that exists moves that name",
+    "edits": [
+      [
+        "  no Session.heads[b]\n",
+        ""
+      ],
+      [
+        "Session.heads' = Session.heads + b -> Operator.aims",
+        "Session.heads' = Session.heads ++ b -> Operator.aims"
+      ]
+    ],
+    "caught_by": [
+      "NoPlaceIsLost"
+    ]
+  },
+  {
+    "model": "HaftTranscript",
+    "name": "go_back_while_streaming",
+    "fault": "going back is allowed while a provider is answering",
+    "edits": [
+      [
+        "pred goBack {\n  Operator.tries = GoBack\n  idle\n",
+        "pred goBack {\n  Operator.tries = GoBack\n  no Session.pending\n"
+      ]
+    ],
+    "caught_by": [
+      "AnAnswerStaysWithItsRequest"
+    ]
+  }
+]

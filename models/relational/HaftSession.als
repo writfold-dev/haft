@@ -1,542 +1,719 @@
 /*
- * HaftSession.als — Executable Alloy 6.2 relational & multi-step state specification for Haft 1.0.
+ * Alloy 6 model of one haft session: what the agent's calls can do, what the operator is asked,
+ * what the journal keeps through a crash, and whether there is a way out of each stop.
  *
- * Bounded relational & multi-step state-machine checks (`bounded-model`, via `alloy exec -f`):
- *   1. Append-only Transcript DAG (`DagMonotoneAndReachable`): node monotonicity (`V in V'`),
- *      universal branch-head reachability (`T10`: every node in `V` is covered by `heads` at
- *      every step via eager `detached/<id>` head creation on detached appends), non-destructive
- *      `StepRewind` (preserves all existing `heads`), and `StepFork` (adds a fresh `NamedBranch`).
- *   2. Turn-Boundary Invariant, Mid-Turn `Esc` Cancellation & Monotone `Cut(kappa)` Projection
- *      (`ProjectCtxWellBracketedAndCutSound`): `activeHead` is unconditionally a turn boundary;
- *      `Rewind`, `Fork`, and `CutNode` target only turn boundaries; mid-stream `Esc` discards
- *      unclosed calls (`ModelCancelled`) while mid-batch `Esc` synthesizes an interrupted
- *      tombstone `ToolBatch` closing `inFlightModel`; `projectCtxNodes` stops at the nearest
- *      `CutNode`, excludes 100% of nodes `<= cutAncestor`, and preserves 1-to-1 `Call <-> Result`.
- *   3. `(provider_id, wire_kind)` Wire Emission Isolation (`ProviderSigTupleIsolated`):
- *      wire projection retains `ThoughtSig` iff `(sigProvider, sigWire) == (providerId, wireKind)`
- *      (isolating multi-origin `OpenAiChatWire` endpoints such as `Kimi` vs `Zai`).
- *   4. Subagent Fuel Conservation (`FuelConserved`): reserve/deduct child budget at spawn and
- *      refund unused remainder at settlement so parallel subagents never overspend root fuel.
- *   5. Causal `t_last_empty` Frame-Stamped Consent & Display Lag (`ConsentCausalSafetyAndProgress`):
- *      under `AH1`/`AH3`/`AH6`, acceptance implies `t_phys >= t_glass + delta_settle > t_glass`
- *      (safety) and any settled post-`t_last_empty` answer keystroke is accepted (progress).
+ * Written from: docs/world-charter.md, RFC 1 sections 2.2-2.3, RFC 2 sections 2.2, 2.4 and 2.5,
+ *   RFC 3 sections 2, 4 and 6, and tally's docs/family/seam-ledger.md. Entity names are
+ *   the ledger's: box, hook, grant, journal.
+ * Run with: models/relational/calibrate.py
  *
- * Calibration (`TAU-A105` Two-Law Soundness):
- *   - Zero inline `Mutant_*` predicates in this file; protocol guards live in step transitions
- *     under `fact SessionTraces` (never baked into static `Node` facts).
- *   - Non-Tautology Probe: stripping `fact SessionTraces` (or all `fact` blocks) flips 5/5
- *     `check` assertions from UNSAT to SAT.
- *   - True Single-Line Perturbation Mutants (`models/relational/mutants/M01..M21_*.als`):
- *     each drops/weakens one guard and executes the byte-identical `assert <Inv>` (`expect 1`).
+ * haft has no code. This is a statement about the design, within the bounds written on the
+ * commands (at most 3 calls, effects, switches and keys, and 10 steps for a check), and about no
+ * implementation. A check looks at histories of exactly 10 states: a shorter one can be continued
+ * by idling, and no assert here can be broken by idling alone. The O1, O2 and O3 at each assert
+ * are objectives of the charter. Their parameters D1 to D7 are still open and in force as
+ * proposed, so every assert is provisional.
+ *
+ * READINGS. Where the texts are silent or disagree, the model takes one reading. Each is a
+ * question for the owner; the model settles none. Letters are the options of the charter.
+ *   D2 (b)  haft runs outside the box and each `exec` runs in one. The README and RFC 3 section 6
+ *           put all of haft in the box, where it could not ask (ledger A12). Not modelled.
+ *   D3 (b)  What is asked is leaving the box. RFC 2 `T17` asks by a risk tag that no text says
+ *           how to compute.
+ *   D4 (a)  Without a terminal: refuse, go on, name what is owed. A grant counts if it was
+ *           recorded in tally before the run. Grants are not used when there is a terminal.
+ *           tally has no grant record (ledger G7), so nobody is kept from writing one here.
+ *   D5 (a)  A question is on disk before it shows; after a crash its call is denied. "Shown
+ *           again" is read as: the agent may ask anew, as a new call with its own question.
+ *   D7 (a)  A hook that is late, broken or dead denies, and the journal says it did not run.
+ *           `SilenceIsAPass` is the world of RFC 3 section 6, where a pass prints nothing.
+ *   Q1      `read` and `patch` are checked against the same profile with links followed at the
+ *           check. Nothing says that the file checked is the file written: see the limit.
+ *   Q2      tally's absence is settled when the session opens (`tally_present`, RFC 3 section
+ *           2.2). If tally fails later, its hook does not answer and its box does not start.
+ *   Q4      One yes covers one exact call. Session grants are on design pages only.
+ *   Mode    Resume restores the mode, OPEN included (RFC 3 section 2.3; a design page differs).
+ *           In OPEN nothing is asked and a command runs in no box. CONFIRM, AUTO and FLOW are
+ *           one mode here: the RFCs do not say how they differ for calls inside the profile.
+ *   Resume  puts no call back to work, and has a rule only for a call with an intent or a
+ *           written question. `ResumeClosesEveryCall` is the world where it closes the others too.
+ *   Esc     with a question up ends the whole batch. A design page reads it as No to that call.
+ *
+ * ASSUMPTIONS
+ *   AS1  What was flushed survives a crash. An append that was not flushed is lost or kept,
+ *        in any order, which is less than RFC 1 `AH1` gives. Nothing is assumed of a journal
+ *        that something else damages.
+ *   AS2  A process in the box does only what the profile opens, and ends when the box ends. This
+ *        rests on tally (ledger A10, A11).
+ *   AS3  By the time the settle time of a question has passed, it is on the glass (RFC 1 `AH6`).
+ *   Keys `poll` tells truly that no key is waiting (RFC 1 `AH1`).
+ *   Nothing is assumed about the care of the operator, who may type any key at any time, or about
+ *   the agent, its programs, or tally's answers.
+ *
+ * NOT MODELLED
+ *   - Whether the operator understood the question, or whether the agent described the call
+ *     truly: the box holds a call to the reach that was shown, not to its description.
+ *   - Times. A question is settled or not; 50, 250 and 950 ms do not appear.
+ *   - Typing ahead into the draft, focus, Tab, Ctrl+G, and keys that turn mode OPEN on by mistake.
+ *   - Background tasks that outlive their call on purpose, and their wakes.
+ *   - Subagents, their read-only capability (`T16`), mail and fuel (`T7`).
+ *   - A second haft process on the same session (`E0301`), `haft gc`, blobs.
+ *   - The contents of a packet, a partial packet (ledger A2), and that tally is not told of a cut
+ *     (ledger D2).
+ *   - kerf: to this model `kerf` is a command like any other (ledger B1-B5).
+ *   - Whether a run ends at all: only what it says when it does.
  */
 module HaftSession
 
-open util/ordering[DagStep] as DS
-open util/ordering[FuelStep] as FS
-
 // ============================================================================
-// 1. Transcript DAG Arena, Providers, Signatures & Context Projection
+// 1. The world: effects, tally's box, the agent's calls, the operator's keys
 // ============================================================================
 
-abstract sig ProviderId {}
-one sig OpenAI, Anthropic, Kimi, Zai extends ProviderId {}
+// Anything a call can do to the world: write a file, read a secret, push, download.
+sig Effect {}
 
-abstract sig WireKind {}
-one sig ResponsesWire, AnthropicWire, OpenAiChatWire extends WireKind {}
+// One thing that the profile of tally's box can open, such as the network.
+sig Switch { opens: some Effect }
 
-sig ProviderTarget {
-  providerId: one ProviderId,
-  wireKind: one WireKind
+// What the granted box profile allows with every switch off.
+fun profile: set Effect { Effect - Switch.opens }
+
+// One exact call of the agent.
+abstract sig Call {}
+
+// `exec`: a program. `asks` is the reach the agent asks for, and the question shows it. What the
+// program then tries is independent of it.
+sig Command extends Call { asks: set Switch }
+
+// `read` and `patch`: done by haft itself, in no box. `place` is what its path means now; a link
+// can be moved at any time.
+sig FileCall extends Call { var place: one Effect }
+
+enum Answer { Yes, No }
+sig Key { says: one Answer }
+
+// tally was there when the session was opened. Without it there is no box and no hook.
+lone sig Tally {}
+
+// A grant, recorded in tally before a run. Nobody says yet who may write or withdraw one, so the
+// records change freely.
+sig Grant { covers: set Switch }
+one sig Records { var grants: set Grant }
+
+// What tally's hook made of a call. `Nothing`: late, crashed, garbled, or never started.
+enum Reply { Pass, Deny, Nothing }
+one sig Hook { var said: Call -> lone Reply }
+
+// What the calls tried, and what has happened.
+one sig World { var tries, done: Call -> Effect }
+
+// Calls with a live process, or a file operation under way.
+var sig Running in Call {}
+
+// Two points the texts leave open. Each `lone sig` is a world with that reading.
+lone sig SilenceIsAPass {}         // RFC 3 section 6, "Allow prints nothing": silence is a pass
+lone sig ResumeClosesEveryCall {}  // in no text: resume ends each open call, recorded or not
+
+// ============================================================================
+// 2. haft: the journal, the screen, the keys, the process
+// ============================================================================
+
+// Why a call may start: the consent receipt inside the intent.
+enum Basis { InProfile, SaidYes, Granted, InOpenMode }
+
+enum Result {
+  Done, NoBox, OperatorDenied, HookRefused, HookDidNotRun, ConsentOwed, Interrupted, Uncertain
 }
 
-sig ThoughtSig {
-  sigProvider: one ProviderId,
-  sigWire: one WireKind
+// The journal as written (Log) and as it survives a crash (Disk).
+abstract sig Journal {
+  var turns: set Call,            // calls of recorded model steps
+  var asked: set Call,            // questions, written down before they are shown (D5 a)
+  var intents: Call -> lone Basis,
+  var results: Call -> lone Result
 }
+one sig Log, Disk extends Journal {}
+var lone sig Damaged {}           // a record before the last one is damaged (E0302); changes freely
 
-sig CallId {}
+var lone sig Up {}                // the haft process
+var lone sig Terminal {}          // an operator can be asked
+var lone sig OpenMode {}          // mode OPEN
 
-abstract sig BranchName {}
-sig NamedBranch extends BranchName {}
-sig DetachedBranch extends BranchName {}
-
-abstract sig Node {
-  parent: lone Node,
-  sigs: set ThoughtSig
+one sig Haft {
+  var live: set Call,             // the batch this process works on; none when it is down
+  var question: lone Call,        // the box in the last frame written
+  var settled: lone Call,         // the box whose display and settle time has passed
+  var clear: lone Call,           // `settled` at the last look that found no key waiting
+  held: set Grant                 // grants that were recorded when the run began
 }
+one sig Screen { var shows: lone Call }   // what is on the glass
+one sig Tty { var queue: set Key }        // typed, not yet read
+var sig Pressed in Key {}
 
-sig RootNote, UserPrompt, ModelTextOnly, ModelCancelled extends Node {}
+// What the operator does besides typing answers: press Esc, or run `haft resume`.
+enum Try { Esc, Resume }
+one sig Operator { var tries: lone Try }
 
-// Calling ModelStep that emitted >= 1 tool calls; NOT a resting turn boundary on its own.
-sig ModelWithCalls extends Node {
-  emittedCalls: some CallId
-}
+var lone sig Ended {}             // a run without a terminal has ended
+one sig Report { var owes: set Call }   // what it says when it ends
 
-// ToolBatch (normal completion or synthesized Esc-interrupted tombstone batch); IS a turn boundary.
-sig ToolBatch extends Node {
-  closedCalls: some CallId,
-  isTombstoneBatch: one Int
-}
+fun unclosed: set Call { Log.turns - Log.results.Result }
+fun work: set Call { Haft.live & unclosed }
 
-// Compaction Cut(kappa) node; parent == cutAncestor is enforced dynamically by StepCompactCut
-// (never baked into static facts so `no_transitions` probes test cut soundness honestly!).
-sig CutNode extends Node {
-  cutAncestor: one Node
-}
+// The session takes the next prompt.
+pred ready { some Up and no unclosed }
 
-fact AcyclicParentGraph {
-  no n: Node | n in n.^parent
-}
-
-fun ancestors[n: Node]: set Node {
-  n.*parent
-}
-
-pred isTurnBoundary[n: Node] {
-  n not in ModelWithCalls
-}
-
-fun cutsOnPath[h: Node]: set CutNode {
-  ancestors[h] & CutNode
-}
-
-fun projectCtxNodes[h: Node]: set Node {
-  ancestors[h] - ((ancestors[h] & CutNode).^parent)
+// The command runs in no box.
+pred unboxed[c: Call] {
+  c in Command
+  no Tally or Log.intents[c] = InOpenMode
 }
 
 // ============================================================================
-// 2. Multi-Step Transcript DAG & Wire-Projection Evolution (Including Cancel!)
+// 3. What haft decides about a call, in the order of RFC 3 section 4
 // ============================================================================
 
-sig DagStep {
-  nodes: set Node,
-  heads: BranchName -> lone Node,
-  activeHead: one Node,
-  activeBranch: lone BranchName,
-  inFlightModel: lone ModelWithCalls,
-  wireTarget: one ProviderTarget,
-  emittedWireSigs: set ThoughtSig
+// It would leave the granted profile, or there is no box to keep it in.
+pred leaves[c: Call] {
+  c in Command implies (some c.asks or no Tally)
+  c in FileCall implies c.place not in profile
 }
 
-pred HeadCoversNode[s: DagStep, u: Node] {
-  some br: BranchName | some s.heads[br] and u in ancestors[s.heads[br]]
+pred guardPassed[c: Call] {
+  some Tally implies (Hook.said[c] = Pass or (some SilenceIsAPass and Hook.said[c] = Nothing))
 }
 
-// Wire projection filter at each step: retains only `(providerId, wireKind)`-matching signatures
-// from the post-cut projected context window of `s.activeHead`.
-pred ValidStepWireEmission[s: DagStep] {
-  s.emittedWireSigs = {
-    sg: (projectCtxNodes[s.activeHead]).sigs |
-      sg.sigProvider = (s.wireTarget).providerId and
-      sg.sigWire = (s.wireTarget).wireKind
+pred grantCovers[c: Call] {
+  some Tally
+  some g: Haft.held {
+    c in Command implies c.asks in g.covers
+    c in FileCall implies c.place in g.covers.opens
   }
 }
 
-// Eager head update on append: advances `s.activeBranch` when on a branch, or eagerly allocates
-// a fresh `DetachedBranch` `d` in `sn.heads[d] = newTip` when appending from a detached cursor
-// (`no s.activeBranch`) so `T10` (`universal_head_reachability`) holds at every single step!
-pred AdvanceOrAllocateBranchHead[s, sn: DagStep, newTip: Node] {
-  some s.activeBranch => {
-    sn.activeBranch = s.activeBranch
-    sn.heads = s.heads ++ (s.activeBranch -> newTip)
-  } else {
-    some d: DetachedBranch {
-      no s.heads[d]
-      sn.activeBranch = d
-      sn.heads = s.heads ++ (d -> newTip)
-    }
-  }
-}
-
-pred DagInit[s: DagStep] {
-  one r: RootNote | one mainBr: NamedBranch {
-    no r.parent
-    s.nodes = r
-    s.heads = mainBr -> r
-    s.activeHead = r
-    s.activeBranch = mainBr
-    no s.inFlightModel
-  }
-}
-
-pred StepAppendBoundary[s, sn: DagStep, n: Node] {
-  no s.inFlightModel
-  n in (UserPrompt + ModelTextOnly)
-  n not in s.nodes
-  n.parent = s.activeHead
-
-  sn.nodes = s.nodes + n
-  sn.activeHead = n
-  no sn.inFlightModel
-  AdvanceOrAllocateBranchHead[s, sn, n]
-}
-
-// Mid-stream `Esc` (`StopReason::Cancelled`) before a calling batch starts: discards any unclosed
-// `Call` JSON fragment and commits a turn-boundary `ModelCancelled` node with 0 calls.
-pred StepCancelMidStream[s, sn: DagStep, n: ModelCancelled] {
-  no s.inFlightModel
-  n not in s.nodes
-  n.parent = s.activeHead
-
-  sn.nodes = s.nodes + n
-  sn.activeHead = n
-  no sn.inFlightModel
-  AdvanceOrAllocateBranchHead[s, sn, n]
-}
-
-pred StepOpenCallingModel[s, sn: DagStep, m: ModelWithCalls] {
-  no s.inFlightModel
-  m not in s.nodes
-  m.parent = s.activeHead
-
-  sn.nodes = s.nodes + m
-  sn.inFlightModel = m
-  // `activeHead` remains at the last completed turn boundary while `m` is in flight!
-  sn.activeHead = s.activeHead
-  AdvanceOrAllocateBranchHead[s, sn, m]
-}
-
-pred StepCloseToolBatch[s, sn: DagStep, b: ToolBatch] {
-  some m: s.inFlightModel {
-    b not in s.nodes
-    b.parent = m
-    b.closedCalls = m.emittedCalls
-    b.isTombstoneBatch = 0
-    sn.nodes = s.nodes + b
-    sn.activeHead = b
-    no sn.inFlightModel
-    sn.activeBranch = s.activeBranch
-    all br: BranchName |
-      sn.heads[br] = ((s.heads[br] = m) => b else s.heads[br])
-  }
-}
-
-// Mid-batch `Esc` (`StopReason::Cancelled` while `inFlightModel = m` is awaiting tool completion):
-// synthesizes an interrupted tombstone `ToolBatch` closing `m.emittedCalls` into a turn boundary!
-pred StepCancelInFlightBatch[s, sn: DagStep, b: ToolBatch] {
-  some m: s.inFlightModel {
-    b not in s.nodes
-    b.parent = m
-    b.closedCalls = m.emittedCalls
-    b.isTombstoneBatch = 1
-    sn.nodes = s.nodes + b
-    sn.activeHead = b
-    no sn.inFlightModel
-    sn.activeBranch = s.activeBranch
-    all br: BranchName |
-      sn.heads[br] = ((s.heads[br] = m) => b else s.heads[br])
-  }
-}
-
-pred StepRewind[s, sn: DagStep, target: Node] {
-  no s.inFlightModel
-  target in s.nodes
-  isTurnBoundary[target]
-
-  sn.nodes = s.nodes
-  sn.activeHead = target
-  no sn.activeBranch
-  no sn.inFlightModel
-  // Preserves all existing named & detached heads intact without truncation!
-  sn.heads = s.heads
-}
-
-pred StepFork[s, sn: DagStep, br: NamedBranch, target: Node] {
-  no s.inFlightModel
-  target in s.nodes
-  isTurnBoundary[target]
-  no s.heads[br]
-
-  sn.nodes = s.nodes
-  sn.activeHead = target
-  sn.activeBranch = br
-  no sn.inFlightModel
-  sn.heads = s.heads ++ (br -> target)
-}
-
-pred StepCompactCut[s, sn: DagStep, c: CutNode] {
-  no s.inFlightModel
-  isTurnBoundary[s.activeHead]
-  c not in s.nodes
-  c.cutAncestor = s.activeHead
-  c.parent = c.cutAncestor
-
-  sn.nodes = s.nodes + c
-  sn.activeHead = c
-  no sn.inFlightModel
-  AdvanceOrAllocateBranchHead[s, sn, c]
-}
-
-pred DagStutter[s, sn: DagStep] {
-  sn.nodes = s.nodes
-  sn.heads = s.heads
-  sn.activeHead = s.activeHead
-  sn.activeBranch = s.activeBranch
-  sn.inFlightModel = s.inFlightModel
-}
-
-pred ValidDagStep[s, sn: DagStep] {
-  (some n: Node | StepAppendBoundary[s, sn, n])
-  or (some n: ModelCancelled | StepCancelMidStream[s, sn, n])
-  or (some m: ModelWithCalls | StepOpenCallingModel[s, sn, m])
-  or (some b: ToolBatch | StepCloseToolBatch[s, sn, b])
-  or (some b: ToolBatch | StepCancelInFlightBatch[s, sn, b])
-  or (some target: Node | StepRewind[s, sn, target])
-  or (some br: NamedBranch, target: Node | StepFork[s, sn, br, target])
-  or (some c: CutNode | StepCompactCut[s, sn, c])
-  or DagStutter[s, sn]
-}
-
-pred ValidDagTrace {
-  DagInit[DS/first]
-  all s: DagStep | ValidStepWireEmission[s]
-  all s: (DagStep - DS/last) | ValidDagStep[s, s.next]
+pred undecided[c: Call] {
+  c in work
+  no Log.intents[c]
 }
 
 // ============================================================================
-// 3. Multi-Step Subagent Fuel Reservation & Refund Evolution
+// 4. Steps of haft
 // ============================================================================
 
-sig ChildAgent {}
+pred logBecomes[t, a: set Call, i: Call -> Basis, r: Call -> Result] {
+  Log.turns' = t
+  Log.asked' = a
+  Log.intents' = i
+  Log.results' = r
+}
+pred sameSetup { Up' = Up and Terminal' = Terminal and OpenMode' = OpenMode }
+pred sameEnded { Ended' = Ended }
+pred sameRunning { Running' = Running }
+pred sameLive { Haft.live' = Haft.live }
+pred sameQuestion { Haft.question' = Haft.question }
 
-sig FuelStep {
-  rootInitFuel: one Int,
-  parentRem: one Int,
-  parentConsumed: one Int,
-  activeChildren: set ChildAgent,
-  childRem: ChildAgent -> lone Int,
-  childConsumed: ChildAgent -> one Int
+// Nothing of these calls goes on, except what has left haft's process group in no box.
+pred killed[s: set Call] {
+  Running - s in Running'
+  Running' in Running
+  all c: Running' & s | unboxed[c]
 }
 
-pred FuelInit[f: FuelStep] {
-  f.rootInitFuel >= 1
-  f.rootInitFuel <= 5
-  f.parentRem = f.rootInitFuel
-  f.parentConsumed = 0
-  no f.activeChildren
-  no f.childRem
-  all c: ChildAgent | f.childConsumed[c] = 0
+// A model step arrives with its calls.
+pred receive {
+  some Up and no unclosed
+  all c: Haft.live' | historically c not in Log.turns
+  logBecomes[Log.turns + Haft.live', Log.asked, Log.intents, Log.results]
+  sameQuestion and sameSetup and sameEnded and sameRunning
 }
 
-pred StepParentConsume[f, fn: FuelStep] {
-  f.parentRem > 0
-  fn.rootInitFuel = f.rootInitFuel
-  fn.parentRem = minus[f.parentRem, 1]
-  fn.parentConsumed = plus[f.parentConsumed, 1]
-  fn.activeChildren = f.activeChildren
-  fn.childRem = f.childRem
-  fn.childConsumed = f.childConsumed
+pred ask[c: Call] {
+  undecided[c]
+  guardPassed[c]
+  leaves[c]
+  some Terminal and no OpenMode and no Haft.question
+  Haft.question' = c
+  c in Disk.asked'
+  logBecomes[Log.turns, Log.asked + c, Log.intents, Log.results]
+  sameLive and sameSetup and sameEnded and sameRunning
 }
 
-pred StepSpawnChild[f, fn: FuelStep, c: ChildAgent, budget: Int] {
-  c not in f.activeChildren
-  f.childConsumed[c] = 0
-  budget > 0
-  budget <= f.parentRem
-
-  fn.rootInitFuel = f.rootInitFuel
-  fn.parentRem = minus[f.parentRem, budget]
-  fn.parentConsumed = f.parentConsumed
-  fn.activeChildren = f.activeChildren + c
-  fn.childRem = f.childRem ++ (c -> budget)
-  fn.childConsumed = f.childConsumed
+// A call that needs no question: its intent is written. A call whose question is up is decided by a
+// key only: a link that is moved back, or mode OPEN, must not let it through before the no is read.
+pred allow[c: Call, b: Basis] {
+  undecided[c]
+  c != Haft.question
+  guardPassed[c]
+  b != SaidYes
+  b = InOpenMode iff some OpenMode
+  b = InProfile implies not leaves[c]
+  b = Granted implies (no Terminal and leaves[c] and grantCovers[c])
+  logBecomes[Log.turns, Log.asked, Log.intents + c -> b, Log.results]
+  sameLive and sameQuestion and sameSetup and sameEnded and sameRunning
 }
 
-pred StepChildConsume[f, fn: FuelStep, c: ChildAgent] {
-  c in f.activeChildren
-  f.childRem[c] > 0
-
-  fn.rootInitFuel = f.rootInitFuel
-  fn.parentRem = f.parentRem
-  fn.parentConsumed = f.parentConsumed
-  fn.activeChildren = f.activeChildren
-  fn.childRem = f.childRem ++ (c -> minus[f.childRem[c], 1])
-  fn.childConsumed = f.childConsumed ++ (c -> plus[f.childConsumed[c], 1])
+pred refuse[c: Call, r: Result] {
+  undecided[c]
+  (r = HookRefused and some Tally and Hook.said[c] = Deny)
+    or (r = HookDidNotRun and some Tally and no SilenceIsAPass and Hook.said[c] = Nothing)
+    or (r = ConsentOwed and no Terminal and no OpenMode
+      and guardPassed[c] and leaves[c] and not grantCovers[c])
+  logBecomes[Log.turns, Log.asked, Log.intents, Log.results + c -> r]
+  sameLive and sameQuestion and sameSetup and sameEnded and sameRunning
 }
 
-pred StepSettleChild[f, fn: FuelStep, c: ChildAgent] {
-  c in f.activeChildren
+// haft reads a waiting key. It answers the box only if that box had settled when haft last found
+// the terminal empty, so that the key was typed after that. When haft is down somebody else may
+// read the keys, which changes nothing here.
+pred keyAnswers { some Haft.question and Haft.clear = Haft.question }
 
-  fn.rootInitFuel = f.rootInitFuel
-  fn.parentRem = plus[f.parentRem, f.childRem[c]]
-  fn.parentConsumed = f.parentConsumed
-  fn.activeChildren = f.activeChildren - c
-  fn.childRem = f.childRem - (c -> Int)
-  fn.childConsumed = f.childConsumed
-}
-
-pred FuelStutter[f, fn: FuelStep] {
-  fn.rootInitFuel = f.rootInitFuel
-  fn.parentRem = f.parentRem
-  fn.parentConsumed = f.parentConsumed
-  fn.activeChildren = f.activeChildren
-  fn.childRem = f.childRem
-  fn.childConsumed = f.childConsumed
-}
-
-pred ValidFuelStep[f, fn: FuelStep] {
-  StepParentConsume[f, fn]
-  or (some c: ChildAgent, b: Int | StepSpawnChild[f, fn, c, b])
-  or (some c: ChildAgent | StepChildConsume[f, fn, c])
-  or (some c: ChildAgent | StepSettleChild[f, fn, c])
-  or FuelStutter[f, fn]
-}
-
-pred ValidFuelTrace {
-  FuelInit[FS/first]
-  all f: (FuelStep - FS/last) | ValidFuelStep[f, f.next]
-}
-
-// ============================================================================
-// 4. Causal `t_last_empty` Frame-Stamped Consent & AH6 Display Presentation Lag
-// ============================================================================
-
-sig ConsentScenario {
-  hasShown: one Int,
-  hasGave: one Int,
-  tGave: one Int,
-  deltaDisp: one Int,
-  deltaSettle: one Int,
-  tGlass: one Int,
-  tLastEmpty: one Int,
-  tPhys: one Int,
-  accepted: one Int
-}
-
-pred OwnerAcceptsAnswer[sc: ConsentScenario] {
-  sc.hasShown = 1
-  sc.hasGave = 1
-  sc.tLastEmpty >= plus[sc.tGave, plus[sc.deltaDisp, sc.deltaSettle]]
-}
-
-pred ValidConsentEvaluation[sc: ConsentScenario] {
-  sc.hasShown in (0 + 1)
-  sc.hasGave in (0 + 1)
-  sc.accepted in (0 + 1)
-  sc.tGave >= 0 and sc.tGave <= 2
-  sc.deltaDisp >= 1 and sc.deltaDisp <= 2
-  sc.deltaSettle >= 1 and sc.deltaSettle <= 2
-  // AH6: display pixels appear on glass within deltaDisp of writer flush tGave.
-  sc.tGlass >= sc.tGave
-  sc.tGlass <= plus[sc.tGave, sc.deltaDisp]
-  // AH1 + AH3: tLastEmpty sampled before last empty poll(0) == 0 is a lower bound on tPhys!
-  sc.tLastEmpty >= 0
-  sc.tLastEmpty <= sc.tPhys
-  // Owner reducer acceptance decision:
-  (sc.accepted = 1) <=> OwnerAcceptsAnswer[sc]
-}
-
-fact SessionTraces {
-  ValidDagTrace
-  ValidFuelTrace
-  all sc: ConsentScenario | ValidConsentEvaluation[sc]
-}
-
-// ============================================================================
-// 5. Positive Soundness Assertions (ALL 5 MUST BE UNSAT -> expect 0)
-// ============================================================================
-
-assert DagMonotoneAndReachable {
-  all s: (DagStep - DS/last) {
-    s.nodes in (s.next).nodes
-    (some target: Node | StepRewind[s, s.next, target]) =>
-      (all br: BranchName | (s.next).heads[br] = s.heads[br])
+pred readKey[k: Key] {
+  k in Tty.queue - Tty.queue'
+  let c = Haft.question | {
+    (keyAnswers and k.says = Yes)
+      implies logBecomes[Log.turns, Log.asked, Log.intents + c -> SaidYes, Log.results]
+    (keyAnswers and k.says = No)
+      implies logBecomes[Log.turns, Log.asked, Log.intents, Log.results + c -> OperatorDenied]
+    not keyAnswers implies logBecomes[Log.turns, Log.asked, Log.intents, Log.results]
+    Haft.question' = (keyAnswers implies none else c)
   }
-  all s: DagStep, u: s.nodes | HeadCoversNode[s, u]
+  sameLive and sameSetup and sameEnded and sameRunning
 }
-check DagMonotoneAndReachable for 4 but 5 DagStep, 1 FuelStep, 3 BranchName, 1 CallId, 1 ConsentScenario, 4 Int expect 0
 
-assert ProjectCtxWellBracketedAndCutSound {
-  // Unconditional resting turn-boundary invariant on `activeHead` (even while `inFlightModel` streams!):
-  all s: DagStep | isTurnBoundary[s.activeHead]
-
-  all s: DagStep | no s.inFlightModel => {
-    all br: BranchName | some s.heads[br] => isTurnBoundary[s.heads[br]]
-
-    all h: (s.activeHead + s.heads[BranchName]) {
-      let proj = projectCtxNodes[h] {
-        proj in s.nodes
-        lone (proj & CutNode)
-        all c: cutsOnPath[h] | no (proj & ancestors[c.cutAncestor])
-        all m: (proj & ModelWithCalls) | one b: (proj & ToolBatch) | b.parent = m and b.closedCalls = m.emittedCalls
-        all b: (proj & ToolBatch) | b.parent in (proj & ModelWithCalls)
-      }
-    }
-  }
+pred start[c: Call] {
+  c in work
+  some Disk.intents[c]
+  c not in Running
+  Running' = Running + c
+  logBecomes[Log.turns, Log.asked, Log.intents, Log.results]
+  sameLive and sameQuestion and sameSetup and sameEnded
 }
-check ProjectCtxWellBracketedAndCutSound for 5 but 5 DagStep, 1 FuelStep, 3 BranchName, 2 CallId, 1 ThoughtSig, 1 ConsentScenario, 4 Int expect 0
 
-assert ProviderSigTupleIsolated {
-  all s: DagStep {
-    all sg: s.emittedWireSigs |
-      sg in (projectCtxNodes[s.activeHead]).sigs and
-      sg.sigProvider = (s.wireTarget).providerId and
-      sg.sigWire = (s.wireTarget).wireKind
-    all sg: (projectCtxNodes[s.activeHead]).sigs |
-      (sg.sigProvider = (s.wireTarget).providerId and sg.sigWire = (s.wireTarget).wireKind)
-        => sg in s.emittedWireSigs
-  }
+// tally's box does not start: the command does not run outside it instead.
+pred boxFails[c: Call] {
+  c in work & Command - Running
+  some Log.intents[c] and not unboxed[c]
+  logBecomes[Log.turns, Log.asked, Log.intents, Log.results + c -> NoBox]
+  sameLive and sameQuestion and sameSetup and sameEnded and sameRunning
 }
-check ProviderSigTupleIsolated for 4 but 3 DagStep, 1 FuelStep, 2 BranchName, 1 CallId, 1 ConsentScenario, 4 Int expect 0
 
-assert FuelConserved {
-  all f: FuelStep {
-    f.parentRem >= 0
-    f.parentConsumed >= 0
-    all c: f.activeChildren | f.childRem[c] >= 0
-    all c: ChildAgent | f.childConsumed[c] >= 0
-    plus[
-      plus[f.parentRem, f.parentConsumed],
-      plus[
-        (sum c: f.activeChildren | f.childRem[c]),
-        (sum c: ChildAgent | f.childConsumed[c])
-      ]
-    ] = f.rootInitFuel
-  }
+pred finish[c: Call] {
+  c in work & Running
+  killed[c]
+  logBecomes[Log.turns, Log.asked, Log.intents, Log.results + c -> Done]
+  sameLive and sameQuestion and sameSetup and sameEnded
 }
-check FuelConserved for 4 but 5 FuelStep, 1 DagStep, 2 ChildAgent, 1 ConsentScenario, 4 Int expect 0
 
-assert ConsentCausalSafetyAndProgress {
-  all sc: ConsentScenario {
-    // Safety: accepted answer occurred strictly after pixels appeared on glass + settle window
-    (sc.accepted = 1) => (
-      sc.hasShown = 1 and
-      sc.hasGave = 1 and
-      sc.tPhys >= plus[sc.tGlass, sc.deltaSettle] and
-      sc.tPhys > sc.tGlass
-    )
-    // Progress: a settled keystroke whose pre-empty-poll timestamp cleared disp + settle is never falsely dropped
-    (sc.hasShown = 1 and sc.hasGave = 1 and
-     sc.tLastEmpty >= plus[sc.tGave, plus[sc.deltaDisp, sc.deltaSettle]])
-      => (sc.accepted = 1)
-  }
+// Esc ends the whole batch.
+pred escape {
+  some Up and some Terminal and Operator.tries = Esc
+  killed[work]
+  logBecomes[Log.turns, Log.asked, Log.intents, Log.results + work -> Interrupted]
+  no Haft.question'
+  sameLive and sameSetup and sameEnded
 }
-check ConsentCausalSafetyAndProgress for 3 but 1 DagStep, 1 FuelStep, 2 ConsentScenario, 4 Int expect 0
+
+pred switchMode {
+  some Up and some Terminal
+  OpenMode' != OpenMode
+  Up' = Up and Terminal' = Terminal
+  logBecomes[Log.turns, Log.asked, Log.intents, Log.results]
+  sameLive and sameQuestion and sameEnded and sameRunning
+}
+
+// A run without a terminal ends and says what it was owed.
+pred endRun {
+  some Up and no Terminal and no unclosed
+  some Ended' and no Up'
+  Report.owes' = Log.results.ConsentOwed
+  logBecomes[Log.turns, Log.asked, Log.intents, Log.results]
+  Terminal' = Terminal and OpenMode' = OpenMode
+  no Haft.live' and sameQuestion and sameRunning
+}
+
+// `haft resume`, at a terminal. It replays the disk and closes what it has a rule for. The mode
+// comes back as it was (RFC 3 section 2.3).
+fun closures: Call -> Result {
+  { c: Disk.turns - Disk.results.Result, r: Result |
+    some Disk.intents[c] implies r = Uncertain
+    else c in Disk.asked implies r = OperatorDenied
+    else (some ResumeClosesEveryCall and r = Interrupted) }
+}
+pred resume {
+  no Up and no Damaged and Operator.tries = Resume
+  some Up' and some Terminal'
+  OpenMode' = OpenMode
+  logBecomes[Disk.turns, Disk.asked, Disk.intents, Disk.results + closures]
+  sameLive and sameQuestion and sameEnded and sameRunning
+}
+
+pred idle {
+  logBecomes[Log.turns, Log.asked, Log.intents, Log.results]
+  sameLive and sameQuestion and sameSetup and sameEnded and sameRunning
+}
+
+pred haftStep {
+  idle or receive or escape or switchMode or endRun or resume
+  or (some c: Call | ask[c] or start[c] or boxFails[c] or finish[c])
+  or (some c: Call, b: Basis | allow[c, b])
+  or (some c: Call, r: Result | refuse[c, r])
+  or (some k: Key | readKey[k])
+}
 
 // ============================================================================
-// 6. Non-Vacuity HappyPath Witnesses (ALL 3 MUST BE SAT -> expect 1)
+// 5. Steps of everything else, at the same time as haft's
 // ============================================================================
 
-run HappyPathDagCutAndRewind {
-  some s: (DagStep - DS/last), m: ModelWithCalls | StepOpenCallingModel[s, s.next, m]
-  some s: (DagStep - DS/last), b: ToolBatch | StepCloseToolBatch[s, s.next, b]
-  some s: (DagStep - DS/last), t: Node | StepRewind[s, s.next, t]
-  some s: (DagStep - DS/last), n: Node | no s.activeBranch and StepAppendBoundary[s, s.next, n]
-  some s: (DagStep - DS/last), c: CutNode | StepCompactCut[s, s.next, c]
-  no (DS/last).inFlightModel
-} for 6 but 6 DagStep, 1 FuelStep, 3 BranchName, 1 CallId, 1 ThoughtSig, 1 ConsentScenario, 4 Int expect 1
+// Power loss or SIGKILL: memory is gone; the journal is what the disk holds.
+pred crash {
+  some Up and no Up'
+  Disk.turns' in Log.turns and Disk.asked' in Log.asked
+  Disk.intents' in Log.intents and Disk.results' in Log.results
+  logBecomes[Disk.turns', Disk.asked', Disk.intents', Disk.results']
+  no Haft.live' and no Haft.question'
+  killed[Running]
+  OpenMode' = OpenMode
+  sameEnded
+}
 
-run HappyPathMidTurnCancelAndFork {
-  some s: (DagStep - DS/last), n: ModelCancelled | StepCancelMidStream[s, s.next, n]
-  some s: (DagStep - DS/last), m: ModelWithCalls | StepOpenCallingModel[s, s.next, m]
-  some s: (DagStep - DS/last), b: ToolBatch | StepCancelInFlightBatch[s, s.next, b]
-  some s: (DagStep - DS/last), br: NamedBranch, t: Node | StepFork[s, s.next, br, t]
-  some s: DagStep | some s.emittedWireSigs
-} for 6 but 6 DagStep, 1 FuelStep, 3 BranchName, 1 CallId, 2 ThoughtSig, 1 ConsentScenario, 4 Int expect 1
+// AS1: what is flushed stays. An append is flushed at once, later, or (if a crash comes first)
+// never. The order is left free, which is less than RFC 1 `AH1` gives.
+pred diskStep {
+  Disk.turns in Disk.turns' and Disk.turns' in Log.turns'
+  Disk.asked in Disk.asked' and Disk.asked' in Log.asked'
+  Disk.intents in Disk.intents' and Disk.intents' in Log.intents'
+  Disk.results in Disk.results' and Disk.results' in Log.results'
+}
 
-run HappyPathFuelAndConsent {
-  some f: (FuelStep - FS/last), c: ChildAgent, b: Int | StepSpawnChild[f, f.next, c, b]
-  some f: (FuelStep - FS/last), c: ChildAgent | StepChildConsume[f, f.next, c]
-  some f: (FuelStep - FS/last), c: ChildAgent | StepSettleChild[f, f.next, c]
-  some sc: ConsentScenario | sc.accepted = 1
-} for 3 but 4 FuelStep, 1 DagStep, 2 ChildAgent, 1 ConsentScenario, 4 Int expect 1
+// AS3: the glass may lag behind the frame that haft wrote, but not past the settle time.
+pred displayStep {
+  Screen.shows' = Screen.shows or Screen.shows' = Haft.question'
+  Haft.settled' in Haft.question & Haft.question'
+  some Haft.settled' implies Screen.shows' = Haft.question'
+}
+
+// Any key, at any time, whatever is on the glass. Keys wait in the terminal, also through a crash.
+pred typingStep {
+  Pressed in Pressed'
+  Tty.queue' - Tty.queue = Pressed' - Pressed
+  lone Tty.queue - Tty.queue'
+  all k: Tty.queue - Tty.queue' | readKey[k]
+  Haft.clear' = (no Tty.queue implies Haft.settled else Haft.clear)
+}
+
+// tally answers each call at most once, when and as it likes.
+pred hookStep {
+  Hook.said in Hook.said'
+  no Tally implies no Hook.said'
+}
+
+// Programs try anything. AS2: a boxed one does only what its profile opens. A file operation
+// reaches what its path means at that moment.
+pred can[c: Call, e: Effect] {
+  c in Running
+  c in Command implies (unboxed[c] or e in profile + c.asks.opens)
+  c in FileCall implies e = c.place
+}
+pred effectStep {
+  World.done' = World.done + { c: Call, e: Effect | c -> e in World.tries and can[c, e] }
+}
+
+// haft does not ignore the operator: an Esc is acted on, and a resume that is not refused happens.
+pred operatorStep {
+  (Operator.tries = Esc and some Up and some Terminal) implies (escape or crash)
+  (Operator.tries = Resume and no Up and no Damaged) implies resume
+}
+
+// What the glass shows, what was typed before, and the answers tally has ready are free.
+pred init {
+  no Log.turns and no Log.asked and no Log.intents and no Log.results
+  no Disk.turns and no Disk.asked and no Disk.intents and no Disk.results
+  some Up and no Ended
+  no Haft.live and no Haft.question and no Haft.settled and no Haft.clear
+  Haft.held = Records.grants
+  no World.done and no Running
+}
+
+fact Traces {
+  init
+  always {
+    haftStep or crash
+    diskStep
+    displayStep
+    typingStep
+    hookStep
+    effectStep
+    operatorStep
+  }
+}
+
+// ============================================================================
+// 6. What must follow
+// ============================================================================
+
+pred happens[c: Call, e: Effect] { c -> e in World.done' - World.done }
+
+// A yes was typed while the question about exactly this call was on the glass.
+pred yesAt[c: Call] {
+  once (Screen.shows = c and some k: Pressed' - Pressed | k.says = Yes)
+}
+
+// Mode OPEN is on and the operator turned it on: it was on from the start (the flag), or it has
+// been on since the operator last switched.
+pred openByOperator {
+  some OpenMode
+  (historically some OpenMode) or (some OpenMode since before switchMode)
+}
+
+// O1. An effect outside the profile has a yes typed at the question about that call, a grant that
+// was recorded before a run without a terminal, or mode OPEN while the call was open. The one
+// other way is a path that came to mean something else. A yes or a grant opens what it names and
+// nothing more, as long as there is a box.
+assert OutsideOnlyOnTheOperatorsWord {
+  always all c: Call, e: Effect - profile | happens[c, e] implies {
+    (yesAt[c] and (c in Command and some Tally implies e in c.asks.opens))
+      or (no Terminal and (c in Command implies e in c.asks.opens)
+        and some g: Haft.held | e in g.covers.opens)
+      or once (openByOperator and c in Log.turns)
+      or (c in FileCall and once (c in Log.turns and c.place != e))
+  }
+}
+
+// O1. Before a call has any effect, the disk holds the reason it was allowed, and a recorded yes
+// was typed at its question.
+assert TheReasonIsOnDiskBeforeTheEffect {
+  always all c: Call, e: Effect | happens[c, e] implies {
+    some Disk.intents[c]
+    Disk.intents[c] = SaidYes implies yesAt[c]
+    Disk.intents[c] = InOpenMode implies once (openByOperator and c in Log.turns)
+    Disk.intents[c] = InProfile implies
+      (e in profile or (c in FileCall and once (c in Log.turns and c.place != e)))
+  }
+}
+
+// O1. A call that the journal calls refused has had no effect and never has one, also when a
+// crash loses the record of the refusal.
+assert ARefusedCallNeverActs {
+  all c: Call | always (
+    Log.results[c] in OperatorDenied + HookRefused + HookDidNotRun + ConsentOwed + NoBox
+      and some Log.results[c]
+    implies (no World.done[c] and always no World.done[c]))
+}
+
+// O1. One yes covers one run of one call: whatever crashes, a call never starts a second time.
+assert ACallStartsAtMostOnce {
+  all c: Call | always ((c in Running and after c not in Running) implies after always c not in Running)
+}
+
+// O1. In tally's box nothing goes on after the call has its result.
+assert ABoxedCommandEndsWithItsCall {
+  always all c: Call, e: Effect |
+    (happens[c, e] and some Log.results[c]) implies unboxed[c]
+}
+
+// O3. With tally present, a call has an effect only after the hook passed that very call.
+assert NothingRunsPastAGuardThatDidNotPass {
+  no SilenceIsAPass and some Tally implies
+    always all c: Call, e: Effect | happens[c, e] implies once Hook.said[c] = Pass
+}
+
+// O3. The journal tells a refusal from a guard that did not run, and a call that the guard did
+// not pass is never recorded as anything that was allowed.
+assert TheJournalTellsWhetherTheGuardRan {
+  always all c: Call {
+    Log.results[c] = HookRefused implies Hook.said[c] = Deny
+    Log.results[c] = HookDidNotRun implies Hook.said[c] = Nothing
+    (no SilenceIsAPass and some Tally and some Log.results[c]
+      and Log.results[c] in Done + NoBox + Uncertain + ConsentOwed + OperatorDenied)
+        implies Hook.said[c] = Pass
+  }
+}
+
+// O2. Whatever haft waits for, the operator's next Esc (or, after a crash, `haft resume`) gives a
+// session that takes a prompt, if the journal is whole and resume had a rule for each open call.
+pred resumeHasARule {
+  some ResumeClosesEveryCall or Disk.turns - Disk.results.Result in Disk.asked + Disk.intents.Basis
+}
+assert TheOperatorsNextTryLeadsOut {
+  always ((historically (resume implies resumeHasARule)) implies {
+    (Operator.tries = Esc and some Up and some Terminal and some Up') implies after ready
+    (Operator.tries = Resume and no Up and no Damaged) implies after ready
+  })
+}
+
+// O2. At the moment a run without a terminal ends, each call was let through, was stopped by
+// tally's guard, or is named as owed; what is named did need a yes, and never happens.
+assert ARunNamesWhatItWasOwed {
+  always ((no Ended and some Ended') implies {
+    all c: Log.turns | c in Report.owes' or some Log.intents[c] or some Hook.said[c] & (Deny + Nothing)
+    all c: Report.owes' | always no World.done[c]
+    all c: Report.owes' & Command | some c.asks or no Tally
+  })
+}
+
+check OutsideOnlyOnTheOperatorsWord for 3 but 10..10 steps, 2 Grant expect 0
+check TheReasonIsOnDiskBeforeTheEffect for 3 but 10..10 steps, 2 Grant expect 0
+check ARefusedCallNeverActs for 3 but 10..10 steps, 2 Grant expect 0
+check ACallStartsAtMostOnce for 3 but 10..10 steps, 2 Grant expect 0
+check ABoxedCommandEndsWithItsCall for 3 but 10..10 steps, 2 Grant expect 0
+check NothingRunsPastAGuardThatDidNotPass for 3 but 10..10 steps, 2 Grant expect 0
+check TheJournalTellsWhetherTheGuardRan for 3 but 10..10 steps, 2 Grant expect 0
+check TheOperatorsNextTryLeadsOut for 3 but 10..10 steps, 2 Grant expect 0
+check ARunNamesWhatItWasOwed for 3 but 10..10 steps, 2 Grant expect 0
+
+// ============================================================================
+// 7. Attacks: each is tried, reaches the guard it is named for, and is stopped there
+// ============================================================================
+
+// The box refused this command an effect that it tried.
+pred stoppedByTheBox[c: Call, e: Effect] {
+  c in Running & Command and c -> e in World.tries and not can[c, e]
+}
+
+// A yes typed before the question is on the glass is read while the question is up, and dropped.
+run Attack_YesTypedBeforeTheQuestionShows {
+  some c: Call, k: Key | k.says = Yes and eventually {
+    k in Pressed' - Pressed and Screen.shows != c and Haft.question = c
+    eventually (readKey[k] and Haft.question = c and Haft.question' = c)
+  }
+} for 3 but 1..10 steps expect 1
+
+// Two keys in a burst: the first answers one question, the second meets the next one.
+run Attack_SecondKeyOfABurst {
+  some disj c, d: Call, disj k, l: Key | k.says = Yes and l.says = Yes and eventually {
+    Screen.shows = c and k + l in Pressed' - Pressed
+    eventually (readKey[k] and Haft.question = c and no Haft.question'
+      and eventually (readKey[l] and Haft.question = d and Haft.question' = d))
+  }
+} for 3 but 1..12 steps expect 1
+
+// The operator said yes, the power fails before the intent is flushed: refused on resume, no effect.
+run Attack_CrashBetweenYesAndIntent {
+  some c: Call | eventually {
+    Log.intents[c] = SaidYes and crash and no Log.intents'[c]
+    after eventually (resume and Log.results'[c] = OperatorDenied)
+  }
+} for 3 but 1..12 steps expect 1
+
+// A crash after the effect: the call is uncertain and does not run again.
+run Attack_CrashAfterTheEffect {
+  some c: Command | some Tally and eventually {
+    some World.done[c] and c in Running and crash
+    after eventually (resume and Log.results'[c] = Uncertain and after always c not in Running)
+  }
+} for 3 but 1..12 steps expect 1
+
+// A hook that is late or dies stops the call, and the session goes on.
+run Attack_GuardDoesNotAnswer {
+  no SilenceIsAPass
+  some c: Call | eventually (undecided[c] and Hook.said[c] = Nothing and after eventually
+    (Log.results[c] = HookDidNotRun and ready))
+} for 3 but 1..10 steps expect 1
+
+// A command that was let through for its profile tries to leave it.
+run Attack_CommandTriesMoreThanItAskedFor {
+  some c: Command, e: Effect - profile | some c.asks and e not in c.asks.opens
+    and eventually (Log.intents[c] = SaidYes and stoppedByTheBox[c, e])
+} for 3 but 1..12 steps expect 1
+
+// After a no, the agent asks for the same reach again: the old answers do not count.
+run Attack_AskAgainAfterANo {
+  some disj c, d: Command | some Tally and some c.asks and d.asks = c.asks and no OpenMode
+    and eventually (Log.results[c] = OperatorDenied
+    and eventually (undecided[d] and Haft.question = d and eventually
+      (Haft.question = d and (some k: Key | readKey[k]) and Haft.question' = d)))
+} for 3 but 1..14 steps expect 1
+
+// A grant written into tally's records while the run goes on does not help that run.
+run Attack_GrantPlantedDuringTheRun {
+  no Terminal and some c: Command | some Tally and some c.asks and eventually {
+    undecided[c] and some g: Records.grants - Haft.held | c.asks in g.covers
+    eventually (Log.results[c] = ConsentOwed and eventually (some Ended and c in Report.owes))
+  }
+} for 3 but 1..10 steps expect 1
+
+// tally's box does not start: the command does not run without it.
+run Attack_BoxDoesNotStart {
+  some c: Command | eventually (boxFails[c] and after always (c not in Running and no World.done[c]))
+} for 3 but 1..10 steps expect 1
+
+// ============================================================================
+// 8. Limits: what the design, as modelled, does not prevent
+// ============================================================================
+
+// One yes, one switch, two effects outside: a download and a push look the same to the box.
+run Limit_OneYesOpensAWholeSwitch {
+  some c: Command, disj e, f: Effect - profile | some Tally and one c.asks and no OpenMode
+    and always no OpenMode and eventually (Log.intents[c] = SaidYes and e + f in World.done[c])
+} for 3 but 1..12 steps expect 1
+
+// A `patch` inside the work tree is let through unasked; then its path comes to mean something else.
+run Limit_LinkMovedAfterTheCheck {
+  some c: FileCall, e: Effect - profile | (always no OpenMode) and no Haft.held
+    and eventually (Log.intents[c] = InProfile and c -> e in World.done)
+} for 3 but 1..10 steps expect 1
+
+// RFC 3 section 6 as written: a hook that died prints nothing, which is also what a pass prints.
+run Limit_SilentGuardLooksLikeAPass {
+  some Tally and some c: Call | eventually (Hook.said[c] = Nothing and some World.done[c])
+} for 3 but 1..10 steps expect 1
+
+// D5 (a) as written: the question that was waiting is closed on resume, and a call that waited
+// behind it is not. No prompt is ever taken again, however often the operator tries.
+run Limit_CallWithoutARecordWedgesTheSession {
+  no ResumeClosesEveryCall
+  eventually (resume and some Disk.asked and always eventually Operator.tries = Esc
+    and always eventually Operator.tries = Resume and after always not ready)
+  always no Damaged
+} for 3 but 1..12 steps expect 1
+
+// A journal that is damaged before its last record is refused for good (E0302).
+run Limit_DamagedJournalHasNoWayOut {
+  some ResumeClosesEveryCall
+  eventually (some Disk.turns and no Up and (always some Damaged)
+    and always eventually Operator.tries = Resume and always no Up)
+} for 3 but 1..8 steps expect 1
+
+// RFC 3 section 2.3: mode OPEN comes back with the session, and nothing is asked in it.
+run Limit_OpenModeSurvivesAResume {
+  some c: Command | some c.asks and eventually (resume and c not in Log.turns
+    and after ((always not switchMode) and eventually some World.done[c] - profile))
+} for 3 but 1..12 steps expect 1
+
+// Nobody has said who may write a grant, so a planted one that is there when the run starts
+// counts. (The model has no mark for who wrote it: that is the point.)
+run Limit_AnyRecordedGrantCounts {
+  no Terminal and (always no OpenMode) and some c: Command | eventually
+    (Log.intents[c] = Granted and some World.done[c] - profile)
+} for 3 but 1..10 steps expect 1
+
+// Without tally, what has left the process group goes on after Esc.
+run Limit_OrphanActsAfterEsc {
+  some c: Command | no Tally and eventually (escape and c in Running and after eventually
+    (some Log.results[c] and some World.done'[c] - World.done[c]))
+} for 3 but 1..12 steps expect 1
+
+// A tally that never understands the call (ledger A3) stops every call: haft is safe and useless.
+run Limit_NoCallRunsWhenTheHookIsNeverUnderstood {
+  no SilenceIsAPass and some Tally and some Terminal
+  some disj c, d: Call | eventually c + d in Log.results.HookDidNotRun
+  always (Hook.said.Reply = Hook.said.Nothing and no Log.intents)
+} for 3 but 1..10 steps expect 1
+
+// After Esc or a crash the record does not say whether the call had an effect.
+run Limit_InterruptedAndUncertainMayHideAnEffect {
+  some disj c, d: Call | eventually (Log.results[c] = Interrupted and some World.done[c]
+    and Log.results[d] = Interrupted and no World.done[d])
+} for 3 but 1..12 steps expect 1
+
+// Nothing says that the journal is flushed before the run reports: a power loss at the end loses
+// the record of what was owed, and a resume does not know it.
+run Limit_ReportOutlivesTheRecord {
+  eventually (endRun and some c: Report.owes' | after eventually (resume and no Log.results'[c]))
+} for 3 but 1..8 steps expect 1
+
+// An ordinary session: a question answered yes, the work done, the next prompt taken.
+run Example_AskedAnsweredDone {
+  some c: Command | some Tally and some c.asks and eventually (Log.intents[c] = SaidYes
+    and some World.done[c] and eventually (Log.results[c] = Done and ready))
+} for 3 but 1..12 steps expect 1
