@@ -130,7 +130,7 @@ Every subsystem and failure class has an explicit, honest verification owner and
 | :--- | :--- | :--- |
 | Decision brief | [docs/decision-brief.md](docs/decision-brief.md) | Draft, awaiting the owner |
 | Inventory | [docs/world-inventory.md](docs/world-inventory.md) | Snapshot of the design at `6793c7b`; not maintained |
-| World charter | [docs/world-charter.md](docs/world-charter.md) | Draft, awaiting the owner |
+| World charter | [docs/world-charter.md](docs/world-charter.md) | Accepted by the owner on 1 January 2027, as proposed |
 | Seam ledger | `docs/family/seam-ledger.md` in the tally repository | Shared by tally, haft and kerf |
 
 - **Never** record a proposal as the owner's answer.

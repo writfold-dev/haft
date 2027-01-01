@@ -1,5 +1,7 @@
 # Decision brief: haft
 
+The world charter written from this brief was accepted by the owner on 1 January 2027; the brief itself has not been signed separately.
+
 Status: draft, unsigned. Written by an agent from the project's documents, for the owner to change.
 
 "Quoted" lines are from documents dated 2026-12-31 that say the owner accepted them. They are not
